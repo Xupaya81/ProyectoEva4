@@ -1,0 +1,430 @@
+{% extends 'base.html' %}
+
+{% block title %}Punto de Venta - Temuco Boutique{% endblock %}
+
+{% block content %}
+<div class="row mb-3">
+    <div class="col-12">
+        <h2><i class="bi bi-cart3"></i> Punto de Venta (POS)</h2>
+        <p class="text-muted">Registrar ventas en caja.</p>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Panel Izquierdo: Productos disponibles -->
+    <div class="col-md-7">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <i class="bi bi-box-seam"></i> Productos Disponibles
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <input type="text" class="form-control" id="searchProduct" placeholder="Buscar producto por nombre o SKU..." onkeyup="filterProducts()">
+                </div>
+                <div class="row" id="productsGrid">
+                    <!-- Los productos se cargarán aquí -->
+                    <div class="col-12 text-center py-4">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Cargando...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panel Derecho: Carrito de Venta -->
+    <div class="col-md-5">
+        <div class="card shadow-sm">
+            <div class="card-header bg-success text-white">
+                <i class="bi bi-receipt"></i> Carrito de Venta
+            </div>
+            <div class="card-body">
+                <table class="table table-sm" id="cartTable">
+                    <thead>
+                        <tr>
+                            <th>Producto</th>
+                            <th>Cant.</th>
+                            <th>Precio</th>
+                            <th>Subtotal</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr id="emptyCartRow">
+                            <td colspan="5" class="text-center text-muted">Carrito vacío</td>
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        <tr class="table-light fw-bold">
+                            <td colspan="3" class="text-end">TOTAL:</td>
+                            <td id="cartTotal">$0</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+
+                <hr>
+
+                <div class="mb-3">
+                    <label for="paymentMethod" class="form-label">Método de Pago</label>
+                    <select class="form-select" id="paymentMethod">
+                        <option value="cash">Efectivo</option>
+                        <option value="card">Tarjeta</option>
+                        <option value="transfer">Transferencia</option>
+                    </select>
+                </div>
+
+                <div class="d-grid gap-2">
+                    <button class="btn btn-success btn-lg" onclick="completeSale()" id="btnCompleteSale" disabled>
+                        <i class="bi bi-check-circle"></i> Completar Venta
+                    </button>
+                    <button class="btn btn-outline-danger" onclick="clearCart()">
+                        <i class="bi bi-trash"></i> Vaciar Carrito
+                    </button>
+                </div>
+
+                <div id="saleError" class="alert alert-danger mt-3 d-none"></div>
+                <div id="saleSuccess" class="alert alert-success mt-3 d-none"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let availableProducts = [];
+    let cart = [];
+    let userBranchId = null;
+
+    document.addEventListener('DOMContentLoaded', async function() {
+        await getUserBranch();
+        await loadProductsWithStock();
+    });
+
+    // Obtener la sucursal del usuario logueado
+    async function getUserBranch() {
+        const token = localStorage.getItem('access_token');
+        try {
+            const response = await fetch('/api/users/me/', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (response.ok) {
+                const user = await response.json();
+                userBranchId = user.branch_id;
+                
+                if (!userBranchId) {
+                    // Si el usuario no tiene sucursal asignada, intentar obtener la primera
+                    const branchesResp = await fetch('/api/branches/', {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    if (branchesResp.ok) {
+                        const branches = await branchesResp.json();
+                        if (branches.length === 1) {
+                            userBranchId = branches[0].id;
+                        } else if (branches.length > 1) {
+                            // Mostrar selector de sucursal
+                            showBranchSelector(branches);
+                            return;
+                        }
+                    }
+                }
+            }
+        } catch (error) {
+            console.error("Error getting user branch:", error);
+        }
+    }
+
+    function showBranchSelector(branches) {
+        const grid = document.getElementById('productsGrid');
+        grid.innerHTML = `
+            <div class="col-12">
+                <div class="alert alert-warning">
+                    <strong>Seleccione una sucursal para operar:</strong>
+                    <select class="form-select mt-2" id="branchSelector" onchange="selectBranch(this.value)">
+                        <option value="">Seleccione...</option>
+                        ${branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('')}
+                    </select>
+                </div>
+            </div>
+        `;
+    }
+
+    function selectBranch(branchId) {
+        if (branchId) {
+            userBranchId = parseInt(branchId);
+            loadProductsWithStock();
+        }
+    }
+
+    // Cargar productos con stock disponible en la sucursal
+    async function loadProductsWithStock() {
+        if (!userBranchId) {
+            document.getElementById('productsGrid').innerHTML = 
+                `<div class="col-12 text-center text-warning"><i class="bi bi-exclamation-triangle"></i> No tienes una sucursal asignada. Contacta al administrador.</div>`;
+            return;
+        }
+
+        const token = localStorage.getItem('access_token');
+        try {
+            // Cargar inventario de la sucursal del usuario
+            const response = await fetch(`/api/inventory/?branch=${userBranchId}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+
+            if (response.status === 403) {
+                document.getElementById('productsGrid').innerHTML = 
+                    `<div class="col-12 text-center text-danger"><i class="bi bi-lock"></i> No tienes permisos para acceder al inventario.</div>`;
+                return;
+            }
+
+            if (response.ok) {
+                const inventoryItems = await response.json();
+                
+                if (inventoryItems.length === 0) {
+                    document.getElementById('productsGrid').innerHTML = 
+                        `<div class="col-12 text-center text-muted"><i class="bi bi-inbox"></i> No hay productos registrados en esta sucursal.</div>`;
+                    return;
+                }
+                
+                // Transformar inventario a productos con stock
+                availableProducts = inventoryItems.map(item => ({
+                    id: item.product,
+                    name: item.product_name,
+                    stock: item.stock,
+                    price: 0 // Lo cargaremos aparte
+                }));
+
+                // Cargar precios de productos
+                const productsResp = await fetch('/api/products/', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (productsResp.ok) {
+                    const products = await productsResp.json();
+                    const priceMap = {};
+                    products.forEach(p => {
+                        priceMap[p.id] = { price: parseFloat(p.price), sku: p.sku, category: p.category };
+                    });
+
+                    availableProducts = availableProducts.map(p => ({
+                        ...p,
+                        price: priceMap[p.id]?.price || 0,
+                        sku: priceMap[p.id]?.sku || '',
+                        category: priceMap[p.id]?.category || ''
+                    }));
+                }
+
+                renderProducts(availableProducts);
+            }
+        } catch (error) {
+            console.error("Error loading products:", error);
+            document.getElementById('productsGrid').innerHTML = 
+                `<div class="col-12 text-center text-danger">Error al cargar productos</div>`;
+        }
+    }
+
+    function renderProducts(products) {
+        const grid = document.getElementById('productsGrid');
+        
+        if (products.length === 0) {
+            grid.innerHTML = `<div class="col-12 text-center text-muted">No hay productos con stock disponible</div>`;
+            return;
+        }
+
+        grid.innerHTML = products.map(p => `
+            <div class="col-6 col-lg-4 mb-3 product-card" data-name="${p.name.toLowerCase()}" data-sku="${p.sku?.toLowerCase() || ''}">
+                <div class="card h-100 ${p.stock <= 0 ? 'bg-light' : ''}" style="cursor: ${p.stock > 0 ? 'pointer' : 'not-allowed'};" 
+                     onclick="${p.stock > 0 ? `addToCart(${p.id})` : ''}">
+                    <div class="card-body text-center p-2">
+                        <h6 class="card-title mb-1">${p.name}</h6>
+                        <small class="text-muted d-block">${p.sku || ''}</small>
+                        <p class="card-text fw-bold text-primary mb-1">$${p.price.toLocaleString()}</p>
+                        <span class="badge ${p.stock > 5 ? 'bg-success' : p.stock > 0 ? 'bg-warning' : 'bg-danger'}">
+                            Stock: ${p.stock}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function filterProducts() {
+        const search = document.getElementById('searchProduct').value.toLowerCase();
+        const cards = document.querySelectorAll('.product-card');
+        
+        cards.forEach(card => {
+            const name = card.dataset.name;
+            const sku = card.dataset.sku;
+            if (name.includes(search) || sku.includes(search)) {
+                card.style.display = '';
+            } else {
+                card.style.display = 'none';
+            }
+        });
+    }
+
+    function addToCart(productId) {
+        const product = availableProducts.find(p => p.id === productId);
+        if (!product || product.stock <= 0) return;
+
+        const existingItem = cart.find(item => item.id === productId);
+        
+        if (existingItem) {
+            // Verificar stock disponible
+            if (existingItem.quantity >= product.stock) {
+                alert('No hay más stock disponible para este producto');
+                return;
+            }
+            existingItem.quantity++;
+        } else {
+            cart.push({
+                id: product.id,
+                name: product.name,
+                price: product.price,
+                quantity: 1,
+                maxStock: product.stock
+            });
+        }
+
+        renderCart();
+    }
+
+    function removeFromCart(productId) {
+        cart = cart.filter(item => item.id !== productId);
+        renderCart();
+    }
+
+    function updateQuantity(productId, newQuantity) {
+        const item = cart.find(i => i.id === productId);
+        if (!item) return;
+
+        newQuantity = parseInt(newQuantity);
+        if (newQuantity <= 0) {
+            removeFromCart(productId);
+            return;
+        }
+
+        if (newQuantity > item.maxStock) {
+            alert(`Stock máximo disponible: ${item.maxStock}`);
+            newQuantity = item.maxStock;
+        }
+
+        item.quantity = newQuantity;
+        renderCart();
+    }
+
+    function renderCart() {
+        const tbody = document.querySelector('#cartTable tbody');
+        const emptyRow = document.getElementById('emptyCartRow');
+        
+        if (cart.length === 0) {
+            tbody.innerHTML = `<tr id="emptyCartRow"><td colspan="5" class="text-center text-muted">Carrito vacío</td></tr>`;
+            document.getElementById('cartTotal').textContent = '$0';
+            document.getElementById('btnCompleteSale').disabled = true;
+            return;
+        }
+
+        let total = 0;
+        tbody.innerHTML = cart.map(item => {
+            const subtotal = item.price * item.quantity;
+            total += subtotal;
+            return `
+                <tr>
+                    <td>${item.name}</td>
+                    <td>
+                        <input type="number" class="form-control form-control-sm" style="width: 60px;" 
+                               value="${item.quantity}" min="1" max="${item.maxStock}"
+                               onchange="updateQuantity(${item.id}, this.value)">
+                    </td>
+                    <td>$${item.price.toLocaleString()}</td>
+                    <td>$${subtotal.toLocaleString()}</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-danger" onclick="removeFromCart(${item.id})">
+                            <i class="bi bi-x"></i>
+                        </button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+
+        document.getElementById('cartTotal').textContent = `$${total.toLocaleString()}`;
+        document.getElementById('btnCompleteSale').disabled = false;
+    }
+
+    function clearCart() {
+        if (cart.length > 0 && !confirm('¿Está seguro de vaciar el carrito?')) return;
+        cart = [];
+        renderCart();
+    }
+
+    async function completeSale() {
+        if (cart.length === 0) return;
+        if (!userBranchId) {
+            alert('Error: No se ha detectado la sucursal.');
+            return;
+        }
+
+        const token = localStorage.getItem('access_token');
+        const paymentMethod = document.getElementById('paymentMethod').value;
+        const errorDiv = document.getElementById('saleError');
+        const successDiv = document.getElementById('saleSuccess');
+
+        errorDiv.classList.add('d-none');
+        successDiv.classList.add('d-none');
+
+        // Preparar datos para la API
+        const saleData = {
+            branch_id: userBranchId,
+            payment_method: paymentMethod,
+            items: cart.map(item => ({
+                product_id: item.id,
+                quantity: item.quantity
+            }))
+        };
+
+        try {
+            const response = await fetch('/api/sales/', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(saleData)
+            });
+
+            // Verificar si la respuesta es JSON
+            const contentType = response.headers.get('content-type');
+            if (!contentType || !contentType.includes('application/json')) {
+                // La respuesta no es JSON (probablemente HTML de error/login)
+                if (response.status === 401 || response.status === 403) {
+                    throw new Error('Sesión expirada. Por favor, vuelve a iniciar sesión.');
+                }
+                throw new Error(`Error del servidor (${response.status}). Intenta de nuevo.`);
+            }
+
+            const data = await response.json();
+            
+            if (!response.ok) {
+                throw new Error(data.detail || data.error || data.non_field_errors || JSON.stringify(data));
+            }
+
+            // Éxito
+            successDiv.innerHTML = `<strong>¡Venta #${data.id} completada!</strong><br>Total: $${data.total}`;
+            successDiv.classList.remove('d-none');
+            
+            // Limpiar carrito y recargar productos
+            cart = [];
+            renderCart();
+            await loadProductsWithStock();
+
+            // Ocultar mensaje después de 5 segundos
+            setTimeout(() => successDiv.classList.add('d-none'), 5000);
+
+        } catch (error) {
+            errorDiv.textContent = `Error: ${error.message}`;
+            errorDiv.classList.remove('d-none');
+        }
+    }
+</script>
+{% endblock %}

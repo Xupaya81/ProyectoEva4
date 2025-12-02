@@ -1,0 +1,51 @@
+# =============================================================================
+# TEMUCO BOUTIQUE - GITIGNORE
+# =============================================================================
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# Byte-compiled / optimized
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment variables (¡NUNCA subir!)
+.env
+.env.local
+.env.production
+
+# Database (SQLite local)
+*.sqlite3
+db.sqlite3
+
+# Static files collected
+staticfiles/
+staticfiles_build/
+
+# Media uploads
+media/
+
+# Logs
+*.log
+logs/
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Backup files
+*.bak
+backup*.json
+
+# Scripts de setup locales
+setup_*.py

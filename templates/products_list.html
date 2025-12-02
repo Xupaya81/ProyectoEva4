@@ -1,0 +1,260 @@
+{% extends 'base.html' %}
+
+{% block title %}Gestión de Productos - Temuco Boutique{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-8">
+        <h2>Gestión de Productos</h2>
+        <p class="text-muted">Administra el catálogo de productos.</p>
+    </div>
+    <div class="col-md-4 text-end">
+        <button type="button" class="btn btn-primary" onclick="openCreateModal()">
+            <i class="bi bi-plus-circle"></i> Nuevo Producto
+        </button>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover" id="productsTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>SKU</th>
+                        <th>Nombre</th>
+                        <th>Categoría</th>
+                        <th>Precio</th>
+                        <th>Costo</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td colspan="6" class="text-center">Cargando productos...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Crear/Editar Producto -->
+<div class="modal fade" id="productModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="productModalTitle">Nuevo Producto</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="productForm">
+                    <input type="hidden" id="productId" name="id">
+                    <div class="mb-3">
+                        <label for="sku" class="form-label">SKU</label>
+                        <input type="text" class="form-control" id="sku" name="sku" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="name" class="form-label">Nombre</label>
+                        <input type="text" class="form-control" id="name" name="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="category" class="form-label">Categoría</label>
+                        <input type="text" class="form-control" id="category" name="category">
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="price" class="form-label">Precio Venta</label>
+                            <input type="number" class="form-control" id="price" name="price" step="0.01" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="cost" class="form-label">Costo</label>
+                            <input type="number" class="form-control" id="cost" name="cost" step="0.01" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="description" class="form-label">Descripción</label>
+                        <textarea class="form-control" id="description" name="description" rows="2"></textarea>
+                    </div>
+                    <div id="modalError" class="alert alert-danger d-none"></div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" onclick="saveProduct()">Guardar</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        loadProducts();
+    });
+
+    let allProducts = [];
+
+    async function loadProducts() {
+        const token = localStorage.getItem('access_token');
+        if (!token) {
+            window.location.href = "{% url 'login' %}";
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/products/', {
+                method: 'GET',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                }
+            });
+
+            if (response.status === 401) {
+                window.location.href = "{% url 'login' %}";
+                return;
+            }
+
+            if (!response.ok) {
+                throw new Error('Error al cargar productos');
+            }
+
+            allProducts = await response.json();
+            renderProductsTable(allProducts);
+
+        } catch (error) {
+            console.error('Error:', error);
+            document.querySelector('#productsTable tbody').innerHTML = 
+                `<tr><td colspan="6" class="text-center text-danger">Error: ${error.message}</td></tr>`;
+        }
+    }
+
+    function renderProductsTable(products) {
+        const tbody = document.querySelector('#productsTable tbody');
+        tbody.innerHTML = '';
+
+        if (products.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center">No hay productos registrados.</td></tr>';
+            return;
+        }
+
+        products.forEach(p => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${p.sku}</td>
+                <td>${p.name}</td>
+                <td>${p.category || '-'}</td>
+                <td>$${p.price}</td>
+                <td>$${p.cost}</td>
+                <td>
+                    <button class="btn btn-sm btn-outline-primary me-1" onclick="openEditModal(${p.id})">Editar</button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="deleteProduct(${p.id})">Eliminar</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function openCreateModal() {
+        document.getElementById('productForm').reset();
+        document.getElementById('productId').value = '';
+        document.getElementById('productModalTitle').textContent = 'Nuevo Producto';
+        document.getElementById('modalError').classList.add('d-none');
+        new bootstrap.Modal(document.getElementById('productModal')).show();
+    }
+
+    function openEditModal(id) {
+        const product = allProducts.find(p => p.id === id);
+        if (!product) return;
+
+        document.getElementById('productId').value = product.id;
+        document.getElementById('sku').value = product.sku;
+        document.getElementById('name').value = product.name;
+        document.getElementById('category').value = product.category;
+        document.getElementById('price').value = product.price;
+        document.getElementById('cost').value = product.cost;
+        document.getElementById('description').value = product.description;
+        
+        document.getElementById('productModalTitle').textContent = 'Editar Producto';
+        document.getElementById('modalError').classList.add('d-none');
+        new bootstrap.Modal(document.getElementById('productModal')).show();
+    }
+
+    async function saveProduct() {
+        const token = localStorage.getItem('access_token');
+        const form = document.getElementById('productForm');
+        const errorDiv = document.getElementById('modalError');
+        
+        const formData = new FormData(form);
+        const data = Object.fromEntries(formData.entries());
+        const id = data.id;
+        
+        // Validar campos numéricos
+        data.price = parseFloat(data.price);
+        data.cost = parseFloat(data.cost);
+
+        const method = id ? 'PUT' : 'POST';
+        const url = id ? `/api/products/${id}/` : '/api/products/';
+
+        try {
+            const response = await fetch(url, {
+                method: method,
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(data)
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                let errorMsg = 'Error al guardar: ';
+                for (const [key, value] of Object.entries(errorData)) {
+                    errorMsg += `\n${key}: ${value}`;
+                }
+                throw new Error(errorMsg);
+            }
+
+            // Éxito
+            const modalEl = document.getElementById('productModal');
+            const modal = bootstrap.Modal.getInstance(modalEl);
+            modal.hide();
+            
+            loadProducts();
+            alert('Producto guardado exitosamente');
+
+        } catch (error) {
+            console.error('Error:', error);
+            errorDiv.textContent = error.message;
+            errorDiv.classList.remove('d-none');
+        }
+    }
+
+    async function deleteProduct(id) {
+        if(!confirm('¿Está seguro de eliminar este producto?')) return;
+
+        const token = localStorage.getItem('access_token');
+        try {
+            const response = await fetch(`/api/products/${id}/`, {
+                method: 'DELETE',
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+
+            if (!response.ok) {
+                throw new Error('Error al eliminar producto');
+            }
+
+            loadProducts();
+            alert('Producto eliminado');
+
+        } catch (error) {
+            console.error('Error:', error);
+            alert(error.message);
+        }
+    }
+</script>
+{% endblock %}

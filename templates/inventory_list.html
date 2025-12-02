@@ -1,0 +1,414 @@
+{% extends 'base.html' %}
+
+{% block title %}Inventario - Temuco Boutique{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-8">
+        <h2>Inventario</h2>
+        <p class="text-muted">Gestión de stock por sucursal.</p>
+    </div>
+    <div class="col-md-4 text-end">
+        <button type="button" class="btn btn-primary" onclick="openAddInventoryModal()">
+            <i class="bi bi-plus-circle"></i> Registrar Producto
+        </button>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover" id="inventoryTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>Sucursal</th>
+                        <th>Producto</th>
+                        <th>Stock</th>
+                        <th>Punto Reorden</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td colspan="7" class="text-center">Cargando inventario...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Ajuste Stock -->
+<div class="modal fade" id="adjustStockModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Ajustar Stock</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Producto: <strong id="adjustProductName"></strong></p>
+                <p>Sucursal: <strong id="adjustBranchName"></strong></p>
+                <p>Stock Actual: <span id="adjustCurrentStock"></span></p>
+                
+                <form id="adjustStockForm">
+                    <input type="hidden" id="adjustBranchId">
+                    <input type="hidden" id="adjustProductId">
+                    
+                    <div class="mb-3">
+                        <label for="adjustment" class="form-label">Cantidad a Ajustar (+/-)</label>
+                        <input type="number" class="form-control" id="adjustment" required>
+                        <div class="form-text">Use números positivos para agregar stock, negativos para quitar.</div>
+                    </div>
+                    <div id="adjustError" class="alert alert-danger d-none"></div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" onclick="submitAdjustment()">Guardar Ajuste</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Agregar Inventario (Registrar Producto) -->
+<div class="modal fade" id="addInventoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Registrar Producto</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="addInventoryForm">
+                    <!-- Contenedor del selector de sucursal (se mostrará solo si es necesario) -->
+                    <div class="mb-3 d-none" id="branchSelectContainer">
+                        <label for="branchSelect" class="form-label">Sucursal</label>
+                        <select class="form-select" id="branchSelect" name="branch" required>
+                            <option value="">Seleccione una sucursal...</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="productSelect" class="form-label">Producto</label>
+                        <select class="form-select" id="productSelect" required>
+                            <option value="">Seleccione un producto...</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="initialStock" class="form-label">Stock Inicial</label>
+                        <input type="number" class="form-control" id="initialStock" value="0" min="0" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="reorderPoint" class="form-label">Punto de Reorden</label>
+                        <input type="number" class="form-control" id="reorderPoint" value="10" min="0" required>
+                    </div>
+                    <div id="addInventoryError" class="alert alert-danger d-none"></div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" onclick="saveInventory()">Guardar</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        loadInventory();
+    });
+
+    let inventoryItems = [];
+    let currentUserBranchId = null; // Sucursal asignada al usuario logueado
+
+    // Obtener información del usuario actual (incluyendo su sucursal asignada)
+    async function getCurrentUserBranch() {
+        const token = localStorage.getItem('access_token');
+        try {
+            const response = await fetch('/api/users/me/', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (response.ok) {
+                const user = await response.json();
+                currentUserBranchId = user.branch_id || null;
+                return currentUserBranchId;
+            }
+        } catch (error) {
+            console.error("Error getting user info:", error);
+        }
+        return null;
+    }
+
+    async function openAddInventoryModal() {
+        // Primero, obtener la sucursal del usuario si no la tenemos
+        if (!currentUserBranchId) {
+            await getCurrentUserBranch();
+        }
+
+        const urlParams = new URLSearchParams(window.location.search);
+        let branchId = urlParams.get('branch') || currentUserBranchId;
+        
+        const branchSelectContainer = document.getElementById('branchSelectContainer');
+        const branchSelect = document.getElementById('branchSelect');
+        
+        document.getElementById('addInventoryForm').reset();
+        document.getElementById('addInventoryError').classList.add('d-none');
+
+        // Cargar productos siempre
+        await loadProducts();
+
+        if (branchId) {
+            // CASO 1: Tenemos sucursal (ya sea de la URL o del usuario)
+            // Ocultamos el selector y asignamos el valor directamente
+            branchSelectContainer.classList.add('d-none');
+            branchSelect.innerHTML = `<option value="${branchId}" selected>Sucursal Actual</option>`;
+        } else {
+            // CASO 2: No hay sucursal definida (Admin o Super Admin sin sucursal asignada)
+            // Cargamos las sucursales disponibles
+            await loadBranches();
+            
+            if (branchSelect.options.length === 2) {
+                // Solo hay una sucursal, seleccionarla automáticamente
+                branchSelect.selectedIndex = 1;
+                branchSelectContainer.classList.add('d-none');
+            } else if (branchSelect.options.length > 2) {
+                // Múltiples sucursales, mostrar selector
+                branchSelectContainer.classList.remove('d-none');
+            } else {
+                // No hay sucursales
+                alert('No hay sucursales disponibles. Primero debe crear una sucursal.');
+                return;
+            }
+        }
+
+        new bootstrap.Modal(document.getElementById('addInventoryModal')).show();
+    }
+
+    async function loadBranches() {
+        const token = localStorage.getItem('access_token');
+        const response = await fetch('/api/branches/', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (response.ok) {
+            const branches = await response.json();
+            const select = document.getElementById('branchSelect');
+            select.innerHTML = '<option value="">Seleccione una sucursal...</option>';
+            branches.forEach(b => {
+                const option = document.createElement('option');
+                option.value = b.id;
+                option.textContent = b.name;
+                select.appendChild(option);
+            });
+        }
+    }
+
+    async function loadProducts() {
+        const token = localStorage.getItem('access_token');
+        const response = await fetch('/api/products/', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (response.ok) {
+            const products = await response.json();
+            const select = document.getElementById('productSelect');
+            select.innerHTML = '<option value="">Seleccione un producto...</option>';
+            products.forEach(p => {
+                const option = document.createElement('option');
+                option.value = p.id;
+                option.textContent = `${p.name} (SKU: ${p.sku})`;
+                select.appendChild(option);
+            });
+        }
+    }
+
+    async function saveInventory() {
+        const token = localStorage.getItem('access_token');
+        const branchId = document.getElementById('branchSelect').value;
+        const productId = document.getElementById('productSelect').value;
+        const stock = document.getElementById('initialStock').value;
+        const reorderPoint = document.getElementById('reorderPoint').value;
+        const errorDiv = document.getElementById('addInventoryError');
+
+        if (!branchId || !productId) {
+            errorDiv.textContent = "Debe seleccionar sucursal y producto.";
+            errorDiv.classList.remove('d-none');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/inventory/', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    branch: branchId,
+                    product: productId,
+                    stock: parseInt(stock),
+                    reorder_point: parseInt(reorderPoint)
+                })
+            });
+
+            if (!response.ok) {
+                const data = await response.json();
+                throw new Error(data.error || data.detail || 'Error al guardar inventario');
+            }
+
+            bootstrap.Modal.getInstance(document.getElementById('addInventoryModal')).hide();
+            loadInventory();
+            alert('Producto asignado correctamente');
+
+        } catch (error) {
+            errorDiv.textContent = error.message;
+            errorDiv.classList.remove('d-none');
+        }
+    }
+
+    async function loadInventory() {
+        const token = localStorage.getItem('access_token');
+        if (!token) {
+            window.location.href = "{% url 'login' %}";
+            return;
+        }
+
+        // Obtener branch_id de la URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const branchId = urlParams.get('branch');
+        
+        let url = '/api/inventory/';
+        if (branchId) {
+            url += `?branch=${branchId}`;
+            // Actualizar título o UI para reflejar el filtro
+            document.querySelector('h2').textContent = `Inventario (Sucursal ID: ${branchId})`;
+        }
+
+        try {
+            const response = await fetch(url, {
+                method: 'GET',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                }
+            });
+
+            if (response.status === 401) {
+                alert('Sesión expirada. Por favor inicie sesión nuevamente.');
+                window.location.href = "{% url 'login' %}";
+                return;
+            }
+
+            if (!response.ok) {
+                throw new Error('Error al cargar inventario');
+            }
+
+            inventoryItems = await response.json();
+            renderInventoryTable(inventoryItems);
+
+        } catch (error) {
+            console.error('Error:', error);
+            const tbody = document.querySelector('#inventoryTable tbody');
+            tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">Error al cargar datos: ${error.message}</td></tr>`;
+        }
+    }
+
+    function renderInventoryTable(items) {
+        const tbody = document.querySelector('#inventoryTable tbody');
+        tbody.innerHTML = '';
+
+        if (items.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center">No hay ítems en inventario.</td></tr>';
+            return;
+        }
+
+        items.forEach(item => {
+            let statusBadge = '<span class="badge bg-success">OK</span>';
+            if (item.stock <= 0) {
+                statusBadge = '<span class="badge bg-danger">Sin Stock</span>';
+            } else if (item.stock <= item.reorder_point) {
+                statusBadge = '<span class="badge bg-warning text-dark">Bajo Stock</span>';
+            }
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${item.id}</td>
+                <td>${item.branch_name}</td>
+                <td>${item.product_name}</td>
+                <td>${item.stock}</td>
+                <td>${item.reorder_point}</td>
+                <td>${statusBadge}</td>
+                <td>
+                    <button class="btn btn-sm btn-outline-primary" onclick="openAdjustModal(${item.id})">Ajustar Stock</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function openAdjustModal(itemId) {
+        const item = inventoryItems.find(i => i.id === itemId);
+        if (!item) return;
+
+        document.getElementById('adjustProductName').textContent = item.product_name;
+        document.getElementById('adjustBranchName').textContent = item.branch_name;
+        document.getElementById('adjustCurrentStock').textContent = item.stock;
+        document.getElementById('adjustBranchId').value = item.branch;
+        document.getElementById('adjustProductId').value = item.product;
+        document.getElementById('adjustment').value = '';
+        document.getElementById('adjustError').classList.add('d-none');
+
+        new bootstrap.Modal(document.getElementById('adjustStockModal')).show();
+    }
+
+    async function submitAdjustment() {
+        const token = localStorage.getItem('access_token');
+        const branchId = document.getElementById('adjustBranchId').value;
+        const productId = document.getElementById('adjustProductId').value;
+        const adjustment = document.getElementById('adjustment').value;
+        const errorDiv = document.getElementById('adjustError');
+
+        if (!adjustment) {
+            errorDiv.textContent = "Ingrese una cantidad.";
+            errorDiv.classList.remove('d-none');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/inventory/adjust/', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    branch_id: branchId,
+                    product_id: productId,
+                    adjustment: parseInt(adjustment)
+                })
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.error || 'Error al ajustar stock');
+            }
+
+            // Éxito
+            const modalEl = document.getElementById('adjustStockModal');
+            const modal = bootstrap.Modal.getInstance(modalEl);
+            modal.hide();
+            
+            loadInventory();
+            alert('Stock ajustado exitosamente');
+
+        } catch (error) {
+            console.error('Error:', error);
+            errorDiv.textContent = error.message;
+            errorDiv.classList.remove('d-none');
+        }
+    }
+</script>
+{% endblock %}

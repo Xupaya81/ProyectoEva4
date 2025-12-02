@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard Gerente - Temuco Boutique{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1 class="mb-4">Panel de Gerencia</h1>
+        <div class="alert alert-success">
+            Bienvenido, {{ user.first_name }} {{ user.last_name }} ({{ user.get_role_display }})
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card mb-3">
+            <div class="card-header">Inventario</div>
+            <div class="card-body">
+                <h5 class="card-title">Gestión de Stock</h5>
+                <p class="card-text">Revisar niveles y ajustar inventario.</p>
+                <a href="{% url 'inventory_list' %}" class="btn btn-primary">Ver Inventario</a>
+                <a href="{% url 'products_list' %}" class="btn btn-outline-primary ms-2">Gestionar Productos</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card mb-3">
+            <div class="card-header">Ventas</div>
+            <div class="card-body">
+                <h5 class="card-title">Reporte de Ventas</h5>
+                <p class="card-text">Analizar ventas recientes.</p>
+                <a href="{% url 'sales_report' %}" class="btn btn-primary">Ver Ventas</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

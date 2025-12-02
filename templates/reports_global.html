@@ -1,0 +1,469 @@
+{% extends 'base.html' %}
+
+{% block title %}Reportes Globales - Temuco Boutique{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h2><i class="bi bi-graph-up"></i> Reportes Globales</h2>
+        <p class="text-muted">Dashboard de análisis para la toma de decisiones estratégicas.</p>
+    </div>
+</div>
+
+<!-- Selector de Período -->
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-calendar"></i></span>
+            <select class="form-select" id="periodSelector" onchange="loadSalesOverview()">
+                <option value="month">Este Mes</option>
+                <option value="quarter">Este Trimestre</option>
+                <option value="year">Este Año</option>
+            </select>
+        </div>
+    </div>
+    <div class="col-md-4 text-center">
+        <small class="text-muted">
+            <i class="bi bi-clock"></i> Última actualización: <span id="lastUpdate">--:--:--</span>
+            <br><span class="text-success" id="autoRefreshStatus"><i class="bi bi-broadcast"></i> Auto-refresh activo (30s)</span>
+        </small>
+    </div>
+    <div class="col-md-4 text-end">
+        <button class="btn btn-outline-primary" id="refreshBtn" onclick="refreshAllReports()">
+            <i class="bi bi-arrow-clockwise"></i> Actualizar
+        </button>
+    </div>
+</div>
+
+<!-- Tarjetas de Resumen Principal -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card bg-primary text-white h-100">
+            <div class="card-body">
+                <h6><i class="bi bi-currency-dollar"></i> Ventas Totales</h6>
+                <h2 id="totalSales">$0</h2>
+                <small id="salesPeriod">-</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white h-100">
+            <div class="card-body">
+                <h6><i class="bi bi-graph-up-arrow"></i> Margen Bruto</h6>
+                <h2 id="grossMargin">$0</h2>
+                <small id="marginPercentage">0%</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-info text-white h-100">
+            <div class="card-body">
+                <h6><i class="bi bi-receipt"></i> Transacciones</h6>
+                <h2 id="totalTransactions">0</h2>
+                <small>Ticket Promedio: <span id="avgTicket">$0</span></small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-warning text-dark h-100">
+            <div class="card-body">
+                <h6><i class="bi bi-boxes"></i> Valor Inventario</h6>
+                <h2 id="inventoryValue">$0</h2>
+                <small>Ganancia Potencial: <span id="potentialProfit">$0</span></small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Alertas de Stock -->
+<div class="row mb-4" id="stockAlertsRow">
+    <div class="col-12">
+        <div class="alert alert-danger d-none" id="outOfStockAlert">
+            <i class="bi bi-exclamation-triangle"></i> <strong>¡Atención!</strong> 
+            Hay <span id="outOfStockCount">0</span> producto(s) sin stock.
+        </div>
+        <div class="alert alert-warning d-none" id="lowStockAlert">
+            <i class="bi bi-exclamation-circle"></i> <strong>Stock Bajo:</strong> 
+            <span id="lowStockCount">0</span> producto(s) necesitan reabastecimiento.
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Ventas por Sucursal -->
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-primary text-white">
+                <i class="bi bi-shop"></i> Ventas por Sucursal
+            </div>
+            <div class="card-body">
+                <table class="table table-sm" id="salesByBranchTable">
+                    <thead>
+                        <tr>
+                            <th>Sucursal</th>
+                            <th>Ventas</th>
+                            <th>Transacciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td colspan="3" class="text-center">Cargando...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ventas por Método de Pago -->
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-info text-white">
+                <i class="bi bi-credit-card"></i> Ventas por Método de Pago
+            </div>
+            <div class="card-body">
+                <table class="table table-sm" id="salesByPaymentTable">
+                    <thead>
+                        <tr>
+                            <th>Método</th>
+                            <th>Total</th>
+                            <th>Cantidad</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td colspan="3" class="text-center">Cargando...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Top Productos -->
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-success text-white">
+                <i class="bi bi-trophy"></i> Top 5 Productos Más Vendidos
+            </div>
+            <div class="card-body">
+                <table class="table table-sm" id="topProductsTable">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Producto</th>
+                            <th>Unidades</th>
+                            <th>Ingresos</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td colspan="4" class="text-center">Cargando...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flop Productos -->
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-secondary text-white">
+                <i class="bi bi-arrow-down-circle"></i> Productos con Menor Rotación
+            </div>
+            <div class="card-body">
+                <table class="table table-sm" id="flopProductsTable">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Producto</th>
+                            <th>Unidades</th>
+                            <th>Ingresos</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td colspan="4" class="text-center">Cargando...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Stock Crítico -->
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-danger text-white">
+                <i class="bi bi-exclamation-octagon"></i> Productos con Stock Crítico
+            </div>
+            <div class="card-body" style="max-height: 300px; overflow-y: auto;">
+                <table class="table table-sm" id="lowStockTable">
+                    <thead>
+                        <tr>
+                            <th>Producto</th>
+                            <th>Sucursal</th>
+                            <th>Stock</th>
+                            <th>Mínimo</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td colspan="4" class="text-center">Cargando...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stock por Sucursal -->
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-warning text-dark">
+                <i class="bi bi-box-seam"></i> Inventario por Sucursal
+            </div>
+            <div class="card-body">
+                <table class="table table-sm" id="stockByBranchTable">
+                    <thead>
+                        <tr>
+                            <th>Sucursal</th>
+                            <th>Productos</th>
+                            <th>Unidades</th>
+                            <th>Valor</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td colspan="4" class="text-center">Cargando...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let token = localStorage.getItem('access_token');
+    let autoRefreshInterval = null;
+
+    document.addEventListener('DOMContentLoaded', function() {
+        // Si no hay token JWT, intentar obtener uno usando las credenciales de sesión
+        if (!token) {
+            console.log('No JWT token found, using session auth for API calls');
+        }
+        refreshAllReports();
+        updateLastRefreshTime();
+        
+        // Auto-refresh cada 30 segundos
+        startAutoRefresh();
+    });
+
+    function startAutoRefresh() {
+        // Limpiar intervalo anterior si existe
+        if (autoRefreshInterval) clearInterval(autoRefreshInterval);
+        
+        autoRefreshInterval = setInterval(() => {
+            console.log('Auto-refreshing data...');
+            refreshAllReports();
+            showRefreshIndicator();
+        }, 30000); // 30 segundos
+    }
+
+    function showRefreshIndicator() {
+        // Mostrar indicador visual de actualización
+        const btn = document.getElementById('refreshBtn');
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<i class="bi bi-check-circle"></i> Actualizado';
+        btn.classList.add('btn-success');
+        btn.classList.remove('btn-outline-primary');
+        
+        setTimeout(() => {
+            btn.innerHTML = originalText;
+            btn.classList.remove('btn-success');
+            btn.classList.add('btn-outline-primary');
+        }, 2000);
+        
+        // Actualizar hora de última actualización
+        updateLastRefreshTime();
+    }
+    
+    function updateLastRefreshTime() {
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        document.getElementById('lastUpdate').textContent = timeStr;
+    }
+
+    function refreshAllReports() {
+        loadSalesOverview();
+        loadInventoryHealth();
+    }
+
+    function getHeaders() {
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) {
+            headers['Authorization'] = `Bearer ${token}`;
+        }
+        return headers;
+    }
+
+    async function loadSalesOverview() {
+        const period = document.getElementById('periodSelector').value;
+        
+        try {
+            const response = await fetch(`/api/reports/sales-overview/?period=${period}`, {
+                headers: getHeaders(),
+                credentials: 'same-origin'  // Incluir cookies de sesión
+            });
+
+            if (!response.ok) {
+                if (response.status === 401 || response.status === 403) {
+                    console.error('Auth error:', response.status);
+                    // No redirigir automáticamente, mostrar error
+                    return;
+                }
+                throw new Error('Error cargando reporte');
+            }
+
+            const data = await response.json();
+            
+            // Actualizar tarjetas principales
+            document.getElementById('totalSales').textContent = `$${formatNumber(data.total_sales)}`;
+            document.getElementById('salesPeriod').textContent = `${data.date_from} a ${data.date_to}`;
+            document.getElementById('grossMargin').textContent = `$${formatNumber(data.gross_margin)}`;
+            document.getElementById('marginPercentage').textContent = `${data.margin_percentage}% margen`;
+            document.getElementById('totalTransactions').textContent = data.total_transactions;
+            document.getElementById('avgTicket').textContent = `$${formatNumber(data.average_ticket)}`;
+
+            // Ventas por Sucursal
+            const branchTbody = document.querySelector('#salesByBranchTable tbody');
+            if (data.sales_by_branch.length === 0) {
+                branchTbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted">Sin datos</td></tr>';
+            } else {
+                branchTbody.innerHTML = data.sales_by_branch.map(b => `
+                    <tr>
+                        <td>${b.branch__name}</td>
+                        <td class="text-success fw-bold">$${formatNumber(b.total)}</td>
+                        <td>${b.transactions}</td>
+                    </tr>
+                `).join('');
+            }
+
+            // Ventas por Método de Pago
+            const paymentLabels = { 'cash': 'Efectivo', 'card': 'Tarjeta', 'transfer': 'Transferencia' };
+            const paymentTbody = document.querySelector('#salesByPaymentTable tbody');
+            if (data.sales_by_payment.length === 0) {
+                paymentTbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted">Sin datos</td></tr>';
+            } else {
+                paymentTbody.innerHTML = data.sales_by_payment.map(p => `
+                    <tr>
+                        <td>${paymentLabels[p.payment_method] || p.payment_method}</td>
+                        <td>$${formatNumber(p.total)}</td>
+                        <td>${p.count}</td>
+                    </tr>
+                `).join('');
+            }
+
+            // Top Productos
+            const topTbody = document.querySelector('#topProductsTable tbody');
+            if (data.top_products.length === 0) {
+                topTbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">Sin datos</td></tr>';
+            } else {
+                topTbody.innerHTML = data.top_products.map((p, i) => `
+                    <tr>
+                        <td><span class="badge bg-success">${i + 1}</span></td>
+                        <td>${p.product__name}</td>
+                        <td>${p.quantity_sold}</td>
+                        <td>$${formatNumber(p.revenue)}</td>
+                    </tr>
+                `).join('');
+            }
+
+            // Flop Productos
+            const flopTbody = document.querySelector('#flopProductsTable tbody');
+            if (data.flop_products.length === 0) {
+                flopTbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">Sin datos</td></tr>';
+            } else {
+                flopTbody.innerHTML = data.flop_products.map((p, i) => `
+                    <tr>
+                        <td><span class="badge bg-secondary">${i + 1}</span></td>
+                        <td>${p.product__name}</td>
+                        <td>${p.quantity_sold}</td>
+                        <td>$${formatNumber(p.revenue)}</td>
+                    </tr>
+                `).join('');
+            }
+
+        } catch (error) {
+            console.error('Error:', error);
+        }
+    }
+
+    async function loadInventoryHealth() {
+        try {
+            const response = await fetch('/api/reports/inventory-health/', {
+                headers: getHeaders(),
+                credentials: 'same-origin'
+            });
+
+            if (!response.ok) throw new Error('Error cargando inventario');
+
+            const data = await response.json();
+
+            // Tarjeta de Inventario
+            document.getElementById('inventoryValue').textContent = `$${formatNumber(data.total_inventory_value)}`;
+            document.getElementById('potentialProfit').textContent = `$${formatNumber(data.potential_profit)}`;
+
+            // Alertas
+            if (data.out_of_stock_count > 0) {
+                document.getElementById('outOfStockCount').textContent = data.out_of_stock_count;
+                document.getElementById('outOfStockAlert').classList.remove('d-none');
+            } else {
+                document.getElementById('outOfStockAlert').classList.add('d-none');
+            }
+
+            if (data.low_stock_count > 0) {
+                document.getElementById('lowStockCount').textContent = data.low_stock_count;
+                document.getElementById('lowStockAlert').classList.remove('d-none');
+            } else {
+                document.getElementById('lowStockAlert').classList.add('d-none');
+            }
+
+            // Stock Crítico (combinar out_of_stock y low_stock)
+            const criticalItems = [...data.out_of_stock_items, ...data.low_stock_items];
+            const lowStockTbody = document.querySelector('#lowStockTable tbody');
+            if (criticalItems.length === 0) {
+                lowStockTbody.innerHTML = '<tr><td colspan="4" class="text-center text-success"><i class="bi bi-check-circle"></i> Todo el stock está OK</td></tr>';
+            } else {
+                lowStockTbody.innerHTML = criticalItems.map(item => `
+                    <tr class="${item.stock === 0 ? 'table-danger' : 'table-warning'}">
+                        <td>${item.product}</td>
+                        <td>${item.branch}</td>
+                        <td><strong>${item.stock}</strong></td>
+                        <td>${item.reorder_point}</td>
+                    </tr>
+                `).join('');
+            }
+
+            // Stock por Sucursal
+            const stockBranchTbody = document.querySelector('#stockByBranchTable tbody');
+            if (data.stock_by_branch.length === 0) {
+                stockBranchTbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">Sin datos</td></tr>';
+            } else {
+                stockBranchTbody.innerHTML = data.stock_by_branch.map(b => `
+                    <tr>
+                        <td>${b.branch__name}</td>
+                        <td>${b.products_count}</td>
+                        <td>${b.total_stock}</td>
+                        <td>$${formatNumber(b.total_value)}</td>
+                    </tr>
+                `).join('');
+            }
+
+        } catch (error) {
+            console.error('Error:', error);
+        }
+    }
+
+    function formatNumber(num) {
+        return Math.round(num).toLocaleString();
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,389 @@
+{% extends 'base.html' %}
+
+{% block title %}Reporte de Ventas - Temuco Boutique{% endblock %}
+
+{% block content %}
+<div class="row mb-3">
+    <div class="col-md-8">
+        <h2><i class="bi bi-bar-chart-line"></i> Reporte de Ventas</h2>
+        <p class="text-muted">Historial y análisis de ventas realizadas.</p>
+    </div>
+    <div class="col-md-4 text-end">
+        <a href="{% url 'pos' %}" class="btn btn-success">
+            <i class="bi bi-cart-plus"></i> Nueva Venta
+        </a>
+    </div>
+</div>
+
+<!-- Tarjetas de Resumen -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card bg-primary text-white">
+            <div class="card-body">
+                <h6 class="card-title"><i class="bi bi-currency-dollar"></i> Ventas Hoy</h6>
+                <h3 id="salesToday">$0</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white">
+            <div class="card-body">
+                <h6 class="card-title"><i class="bi bi-calendar-week"></i> Ventas Semana</h6>
+                <h3 id="salesWeek">$0</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-info text-white">
+            <div class="card-body">
+                <h6 class="card-title"><i class="bi bi-calendar-month"></i> Ventas Mes</h6>
+                <h3 id="salesMonth">$0</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-secondary text-white">
+            <div class="card-body">
+                <h6 class="card-title"><i class="bi bi-receipt"></i> Total Ventas</h6>
+                <h3 id="salesCount">0</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filtros -->
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-light">
+        <i class="bi bi-funnel"></i> Filtros
+    </div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label for="filterBranch" class="form-label">Sucursal</label>
+                <select class="form-select" id="filterBranch">
+                    <option value="">Todas</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="filterDateFrom" class="form-label">Fecha Desde</label>
+                <input type="date" class="form-control" id="filterDateFrom">
+            </div>
+            <div class="col-md-3">
+                <label for="filterDateTo" class="form-label">Fecha Hasta</label>
+                <input type="date" class="form-control" id="filterDateTo">
+            </div>
+            <div class="col-md-3">
+                <label for="filterPayment" class="form-label">Método Pago</label>
+                <select class="form-select" id="filterPayment">
+                    <option value="">Todos</option>
+                    <option value="cash">Efectivo</option>
+                    <option value="card">Tarjeta</option>
+                    <option value="transfer">Transferencia</option>
+                </select>
+            </div>
+        </div>
+        <div class="row mt-3">
+            <div class="col-12">
+                <button class="btn btn-primary" onclick="applyFilters()">
+                    <i class="bi bi-search"></i> Aplicar Filtros
+                </button>
+                <button class="btn btn-outline-secondary" onclick="clearFilters()">
+                    <i class="bi bi-x-circle"></i> Limpiar
+                </button>
+                <button class="btn btn-outline-success" onclick="exportToCSV()">
+                    <i class="bi bi-file-earmark-spreadsheet"></i> Exportar CSV
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header bg-light">
+        <i class="bi bi-table"></i> Listado de Ventas
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover" id="salesTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID Venta</th>
+                        <th>Fecha</th>
+                        <th>Sucursal</th>
+                        <th>Vendedor</th>
+                        <th>Total</th>
+                        <th>Método Pago</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td colspan="7" class="text-center">Cargando ventas...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Detalle Venta -->
+<div class="modal fade" id="saleDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Detalle de Venta #<span id="modalSaleId"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <table class="table table-sm">
+                    <thead>
+                        <tr>
+                            <th>Producto</th>
+                            <th>Cantidad</th>
+                            <th>Precio Unit.</th>
+                            <th>Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody id="modalSaleItems">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        loadBranches();
+        loadSales();
+    });
+
+    let allSales = [];
+    let filteredSales = [];
+
+    async function loadBranches() {
+        const token = localStorage.getItem('access_token');
+        try {
+            const response = await fetch('/api/branches/', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (response.ok) {
+                const branches = await response.json();
+                const select = document.getElementById('filterBranch');
+                branches.forEach(b => {
+                    select.innerHTML += `<option value="${b.id}">${b.name}</option>`;
+                });
+            }
+        } catch (error) {
+            console.error('Error loading branches:', error);
+        }
+    }
+
+    async function loadSales(filters = {}) {
+        const token = localStorage.getItem('access_token');
+        if (!token) {
+            window.location.href = "{% url 'login' %}";
+            return;
+        }
+
+        try {
+            // Construir query params
+            const params = new URLSearchParams();
+            if (filters.branch) params.append('branch', filters.branch);
+            if (filters.date_from) params.append('date_from', filters.date_from);
+            if (filters.date_to) params.append('date_to', filters.date_to);
+
+            const url = `/api/sales/${params.toString() ? '?' + params.toString() : ''}`;
+            
+            const response = await fetch(url, {
+                method: 'GET',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                }
+            });
+
+            if (response.status === 401) {
+                window.location.href = "{% url 'login' %}";
+                return;
+            }
+
+            if (!response.ok) {
+                throw new Error('Error al cargar ventas');
+            }
+
+            allSales = await response.json();
+            
+            // Filtrar por método de pago (cliente-side)
+            if (filters.payment) {
+                filteredSales = allSales.filter(s => s.payment_method === filters.payment);
+            } else {
+                filteredSales = allSales;
+            }
+
+            renderSalesTable(filteredSales);
+            calculateStats(allSales);
+
+        } catch (error) {
+            console.error('Error:', error);
+            document.querySelector('#salesTable tbody').innerHTML = 
+                `<tr><td colspan="7" class="text-center text-danger">Error: ${error.message}</td></tr>`;
+        }
+    }
+
+    function calculateStats(sales) {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        
+        const weekAgo = new Date();
+        weekAgo.setDate(weekAgo.getDate() - 7);
+        weekAgo.setHours(0, 0, 0, 0);
+        
+        const monthAgo = new Date();
+        monthAgo.setMonth(monthAgo.getMonth() - 1);
+        monthAgo.setHours(0, 0, 0, 0);
+
+        let salesToday = 0;
+        let salesWeek = 0;
+        let salesMonth = 0;
+
+        sales.forEach(sale => {
+            const saleDate = new Date(sale.date);
+            saleDate.setHours(0, 0, 0, 0);
+            const total = parseFloat(sale.total);
+
+            if (saleDate >= today) {
+                salesToday += total;
+            }
+            if (saleDate >= weekAgo) {
+                salesWeek += total;
+            }
+            if (saleDate >= monthAgo) {
+                salesMonth += total;
+            }
+        });
+
+        document.getElementById('salesToday').textContent = `$${salesToday.toLocaleString()}`;
+        document.getElementById('salesWeek').textContent = `$${salesWeek.toLocaleString()}`;
+        document.getElementById('salesMonth').textContent = `$${salesMonth.toLocaleString()}`;
+        document.getElementById('salesCount').textContent = sales.length;
+    }
+
+    function renderSalesTable(sales) {
+        const tbody = document.querySelector('#salesTable tbody');
+        tbody.innerHTML = '';
+
+        if (sales.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center">No hay ventas registradas.</td></tr>';
+            return;
+        }
+
+        const paymentLabels = {
+            'cash': 'Efectivo',
+            'card': 'Tarjeta',
+            'transfer': 'Transferencia'
+        };
+
+        sales.forEach(sale => {
+            const date = new Date(sale.date).toLocaleString();
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><strong>#${sale.id}</strong></td>
+                <td>${date}</td>
+                <td>${sale.sucursal || '-'}</td>
+                <td>${sale.vendedor || '-'}</td>
+                <td class="fw-bold text-success">$${parseFloat(sale.total).toLocaleString()}</td>
+                <td><span class="badge bg-info">${paymentLabels[sale.payment_method] || sale.payment_method}</span></td>
+                <td>
+                    <button class="btn btn-sm btn-outline-primary" onclick="showSaleDetail(${sale.id})" title="Ver detalle">
+                        <i class="bi bi-eye"></i>
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function applyFilters() {
+        const filters = {
+            branch: document.getElementById('filterBranch').value,
+            date_from: document.getElementById('filterDateFrom').value,
+            date_to: document.getElementById('filterDateTo').value,
+            payment: document.getElementById('filterPayment').value
+        };
+        loadSales(filters);
+    }
+
+    function clearFilters() {
+        document.getElementById('filterBranch').value = '';
+        document.getElementById('filterDateFrom').value = '';
+        document.getElementById('filterDateTo').value = '';
+        document.getElementById('filterPayment').value = '';
+        loadSales();
+    }
+
+    function exportToCSV() {
+        if (filteredSales.length === 0) {
+            alert('No hay datos para exportar');
+            return;
+        }
+
+        const paymentLabels = {
+            'cash': 'Efectivo',
+            'card': 'Tarjeta',
+            'transfer': 'Transferencia'
+        };
+
+        const headers = ['ID', 'Fecha', 'Sucursal', 'Vendedor', 'Total', 'Método Pago'];
+        const rows = filteredSales.map(sale => [
+            sale.id,
+            new Date(sale.date).toLocaleString(),
+            sale.sucursal || '-',
+            sale.vendedor || '-',
+            sale.total,
+            paymentLabels[sale.payment_method] || sale.payment_method
+        ]);
+
+        let csv = headers.join(',') + '\n';
+        rows.forEach(row => {
+            csv += row.map(cell => `"${cell}"`).join(',') + '\n';
+        });
+
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `ventas_${new Date().toISOString().split('T')[0]}.csv`;
+        link.click();
+    }
+
+    function showSaleDetail(saleId) {
+        const sale = allSales.find(s => s.id === saleId);
+        if (!sale) return;
+
+        document.getElementById('modalSaleId').textContent = sale.id;
+        const tbody = document.getElementById('modalSaleItems');
+        tbody.innerHTML = '';
+
+        if (sale.items && sale.items.length > 0) {
+            sale.items.forEach(item => {
+                const subtotal = item.quantity * item.price;
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${item.product_name}</td>
+                        <td>${item.quantity}</td>
+                        <td>$${parseFloat(item.price).toLocaleString()}</td>
+                        <td>$${subtotal.toLocaleString()}</td>
+                    </tr>
+                `;
+            });
+        } else {
+            tbody.innerHTML = '<tr><td colspan="4" class="text-center">Sin detalles</td></tr>';
+        }
+
+        const modal = new bootstrap.Modal(document.getElementById('saleDetailModal'));
+        modal.show();
+    }
+</script>
+{% endblock %}

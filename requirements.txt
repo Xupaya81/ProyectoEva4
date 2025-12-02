@@ -1,0 +1,22 @@
+# =============================================================================
+# TEMUCO BOUTIQUE - DEPENDENCIAS DE PRODUCCIÓN
+# =============================================================================
+
+# Django Framework
+Django>=4.2,<5.0
+djangorestframework>=3.14.0
+djangorestframework-simplejwt>=5.3.0
+
+# Base de Datos
+psycopg2-binary>=2.9.9      # Driver PostgreSQL
+dj-database-url>=2.1.0       # Parse DATABASE_URL
+
+# Servidor de Producción
+gunicorn>=21.2.0             # Servidor WSGI
+whitenoise>=6.6.0            # Servir archivos estáticos
+
+# Configuración y Seguridad
+python-decouple>=3.8         # Variables de entorno (.env)
+
+# Utilidades
+djoser>=2.2.0                # Gestión de usuarios simplificada

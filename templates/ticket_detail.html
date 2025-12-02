@@ -1,0 +1,391 @@
+{% extends 'base.html' %}
+
+{% block title %}Ticket #{{ ticket_id }} - Temuco Boutique{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Detalle del Ticket -->
+    <div class="col-md-8">
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h4 class="mb-0">
+                    <i class="bi bi-ticket-detailed"></i> 
+                    Ticket #<span id="ticketId">{{ ticket_id }}</span>
+                </h4>
+                <span id="ticketStatus" class="badge bg-secondary">Cargando...</span>
+            </div>
+            <div class="card-body">
+                <h5 id="ticketTitle">Cargando...</h5>
+                <div class="mb-3">
+                    <span id="ticketType" class="badge bg-secondary me-2"></span>
+                    <span id="ticketPriority" class="badge bg-secondary"></span>
+                </div>
+                
+                <hr>
+                
+                <h6>Descripción:</h6>
+                <p id="ticketDescription" class="bg-light p-3 rounded">Cargando...</p>
+                
+                <div id="attachmentSection" style="display: none;">
+                    <h6>Archivo Adjunto:</h6>
+                    <a id="ticketAttachment" href="#" target="_blank" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-paperclip"></i> Ver archivo
+                    </a>
+                </div>
+                
+                <hr>
+                
+                <div class="row text-muted small">
+                    <div class="col-md-6">
+                        <p><strong>Creado por:</strong> <span id="createdBy">-</span></p>
+                        <p><strong>Empresa:</strong> <span id="companyName">-</span></p>
+                        <p><strong>Fecha:</strong> <span id="createdAt">-</span></p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>Equipo Asignado:</strong> <span id="assignedTeam">-</span></p>
+                        <p><strong>Desarrollador:</strong> <span id="assignedTo">-</span></p>
+                        <p><strong>Horas Estimadas:</strong> <span id="estimatedHours">-</span></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sección de Comentarios -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-chat-dots"></i> Comentarios</h5>
+            </div>
+            <div class="card-body">
+                <div id="commentsList">
+                    <p class="text-muted text-center">Cargando comentarios...</p>
+                </div>
+                
+                <hr>
+                
+                <form id="commentForm">
+                    <div class="mb-3">
+                        <textarea class="form-control" id="newComment" rows="3" 
+                                  placeholder="Escribe un comentario..."></textarea>
+                    </div>
+                    {% if user.role == 'super_admin' or user.role == 'desarrollador' %}
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="isInternal">
+                        <label class="form-check-label" for="isInternal">
+                            <i class="bi bi-lock"></i> Comentario interno (solo visible para el equipo)
+                        </label>
+                    </div>
+                    {% endif %}
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-send"></i> Enviar Comentario
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panel Lateral -->
+    <div class="col-md-4">
+        <!-- Acciones rápidas (super_admin) -->
+        {% if user.role == 'super_admin' %}
+        <div class="card mb-4">
+            <div class="card-header bg-dark text-white">
+                <h6 class="mb-0"><i class="bi bi-gear"></i> Gestión</h6>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">Cambiar Estado</label>
+                    <select class="form-select" id="changeStatus">
+                        <option value="new">📥 Nueva</option>
+                        <option value="reviewing">👀 En Revisión</option>
+                        <option value="assigned">👷 Asignada</option>
+                        <option value="in_progress">🔨 En Desarrollo</option>
+                        <option value="testing">🧪 En Testing</option>
+                        <option value="completed">✅ Completada</option>
+                        <option value="delivered">📦 Entregada</option>
+                    </select>
+                </div>
+                <button class="btn btn-success w-100 mb-3" onclick="updateStatus()">
+                    <i class="bi bi-check-circle"></i> Actualizar Estado
+                </button>
+                
+                <hr>
+                
+                <div class="mb-3">
+                    <label class="form-label">Asignar Equipo</label>
+                    <select class="form-select" id="assignTeam">
+                        <option value="">Sin asignar</option>
+                    </select>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">Prioridad</label>
+                    <select class="form-select" id="changePriority">
+                        <option value="low">🟢 Baja</option>
+                        <option value="medium">🟡 Media</option>
+                        <option value="high">🟠 Alta</option>
+                        <option value="urgent">🔴 Urgente</option>
+                    </select>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">Horas Estimadas</label>
+                    <input type="number" class="form-control" id="changeHours" placeholder="Ej: 8">
+                </div>
+                
+                <button class="btn btn-primary w-100" onclick="updateTicketDetails()">
+                    <i class="bi bi-save"></i> Guardar Cambios
+                </button>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Info del ticket -->
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="bi bi-info-circle"></i> Información</h6>
+            </div>
+            <div class="card-body">
+                <p><strong>Última actualización:</strong><br>
+                   <span id="updatedAt" class="text-muted">-</span>
+                </p>
+                <p><strong>Fecha límite:</strong><br>
+                   <span id="deadline" class="text-muted">-</span>
+                </p>
+                <p><strong>Completado:</strong><br>
+                   <span id="completedAt" class="text-muted">-</span>
+                </p>
+            </div>
+            <div class="card-footer">
+                <a href="{% url 'tickets_list' %}" class="btn btn-outline-secondary w-100">
+                    <i class="bi bi-arrow-left"></i> Volver a la lista
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const token = localStorage.getItem('access_token');
+    const ticketId = {{ ticket_id }};
+    const userRole = '{{ user.role }}';
+
+    document.addEventListener('DOMContentLoaded', function() {
+        loadTicket();
+        {% if user.role == 'super_admin' %}
+        loadTeams();
+        {% endif %}
+    });
+
+    async function loadTicket() {
+        try {
+            const response = await fetch(`/api/tickets/${ticketId}/`, {
+                headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+                credentials: 'same-origin'
+            });
+            
+            if (!response.ok) throw new Error('Ticket no encontrado');
+            
+            const ticket = await response.json();
+            renderTicket(ticket);
+        } catch (error) {
+            alert('Error: ' + error.message);
+            window.location.href = '/tickets/';
+        }
+    }
+
+    function renderTicket(t) {
+        document.getElementById('ticketId').textContent = t.id;
+        document.getElementById('ticketTitle').textContent = t.title;
+        document.getElementById('ticketDescription').textContent = t.description;
+        document.getElementById('ticketType').textContent = t.type_display;
+        document.getElementById('ticketStatus').textContent = t.status_display;
+        document.getElementById('ticketStatus').className = `badge bg-${getStatusColor(t.status)}`;
+        document.getElementById('ticketPriority').textContent = getPriorityText(t.priority);
+        document.getElementById('ticketPriority').className = `badge bg-${getPriorityColor(t.priority)}`;
+        
+        document.getElementById('createdBy').textContent = t.created_by_name || '-';
+        document.getElementById('companyName').textContent = t.company_name || '-';
+        document.getElementById('createdAt').textContent = new Date(t.created_at).toLocaleString();
+        document.getElementById('updatedAt').textContent = new Date(t.updated_at).toLocaleString();
+        document.getElementById('assignedTeam').textContent = t.assigned_team_name || 'Sin asignar';
+        document.getElementById('assignedTo').textContent = t.assigned_to_name || 'Sin asignar';
+        document.getElementById('estimatedHours').textContent = t.estimated_hours ? `${t.estimated_hours}h` : '-';
+        document.getElementById('deadline').textContent = t.deadline || 'No definida';
+        document.getElementById('completedAt').textContent = t.completed_at ? new Date(t.completed_at).toLocaleString() : '-';
+        
+        if (t.attachment) {
+            document.getElementById('attachmentSection').style.display = 'block';
+            document.getElementById('ticketAttachment').href = t.attachment;
+        }
+        
+        // Setear valores en formulario de gestión
+        {% if user.role == 'super_admin' %}
+        document.getElementById('changeStatus').value = t.status;
+        document.getElementById('changePriority').value = t.priority;
+        document.getElementById('changeHours').value = t.estimated_hours || '';
+        if (t.assigned_team) {
+            document.getElementById('assignTeam').value = t.assigned_team;
+        }
+        {% endif %}
+        
+        // Renderizar comentarios
+        renderComments(t.comments || []);
+    }
+
+    function renderComments(comments) {
+        const container = document.getElementById('commentsList');
+        
+        if (comments.length === 0) {
+            container.innerHTML = '<p class="text-muted text-center">No hay comentarios aún.</p>';
+            return;
+        }
+        
+        container.innerHTML = comments.map(c => `
+            <div class="card mb-2 ${c.is_internal ? 'border-warning' : ''}">
+                <div class="card-body py-2">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <strong>${c.author_name}</strong>
+                        <small class="text-muted">${new Date(c.created_at).toLocaleString()}</small>
+                    </div>
+                    ${c.is_internal ? '<span class="badge bg-warning text-dark mb-1"><i class="bi bi-lock"></i> Interno</span>' : ''}
+                    <p class="mb-0">${c.message}</p>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function getStatusColor(status) {
+        const colors = {
+            'new': 'primary', 'reviewing': 'info', 'assigned': 'warning',
+            'in_progress': 'warning', 'testing': 'info', 'completed': 'success', 'delivered': 'secondary'
+        };
+        return colors[status] || 'secondary';
+    }
+
+    function getPriorityColor(priority) {
+        const colors = { 'urgent': 'danger', 'high': 'warning', 'medium': 'info', 'low': 'secondary' };
+        return colors[priority] || 'secondary';
+    }
+
+    function getPriorityText(priority) {
+        const texts = { 'urgent': '🔴 Urgente', 'high': '🟠 Alta', 'medium': '🟡 Media', 'low': '🟢 Baja' };
+        return texts[priority] || 'Media';
+    }
+
+    // Enviar comentario
+    document.getElementById('commentForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const message = document.getElementById('newComment').value.trim();
+        if (!message) return;
+        
+        const isInternal = document.getElementById('isInternal')?.checked || false;
+        
+        try {
+            const response = await fetch(`/api/tickets/${ticketId}/add_comment/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+                },
+                credentials: 'same-origin',
+                body: JSON.stringify({ message, is_internal: isInternal })
+            });
+            
+            if (!response.ok) throw new Error('Error al enviar comentario');
+            
+            document.getElementById('newComment').value = '';
+            if (document.getElementById('isInternal')) {
+                document.getElementById('isInternal').checked = false;
+            }
+            loadTicket(); // Recargar ticket para ver el nuevo comentario
+        } catch (error) {
+            alert('Error: ' + error.message);
+        }
+    });
+
+    {% if user.role == 'super_admin' %}
+    async function loadTeams() {
+        try {
+            const response = await fetch('/api/teams/', {
+                headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+                credentials: 'same-origin'
+            });
+            const data = await response.json();
+            const select = document.getElementById('assignTeam');
+            (data.results || data).forEach(team => {
+                select.innerHTML += `<option value="${team.id}">${team.name}</option>`;
+            });
+        } catch (error) {
+            console.error('Error cargando equipos:', error);
+        }
+    }
+
+    async function updateStatus() {
+        const newStatus = document.getElementById('changeStatus').value;
+        
+        try {
+            const response = await fetch(`/api/tickets/${ticketId}/change_status/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+                },
+                credentials: 'same-origin',
+                body: JSON.stringify({ status: newStatus })
+            });
+            
+            if (!response.ok) throw new Error('Error al actualizar estado');
+            
+            loadTicket();
+            alert('Estado actualizado correctamente');
+        } catch (error) {
+            alert('Error: ' + error.message);
+        }
+    }
+
+    async function updateTicketDetails() {
+        const teamId = document.getElementById('assignTeam').value;
+        const priority = document.getElementById('changePriority').value;
+        const hours = document.getElementById('changeHours').value;
+        
+        try {
+            // Asignar equipo si se seleccionó
+            if (teamId) {
+                await fetch(`/api/tickets/${ticketId}/assign/`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ team_id: teamId })
+                });
+            }
+            
+            // Actualizar otros campos
+            await fetch(`/api/tickets/${ticketId}/`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+                },
+                credentials: 'same-origin',
+                body: JSON.stringify({
+                    priority: priority,
+                    estimated_hours: hours ? parseInt(hours) : null
+                })
+            });
+            
+            loadTicket();
+            alert('Cambios guardados correctamente');
+        } catch (error) {
+            alert('Error: ' + error.message);
+        }
+    }
+    {% endif %}
+</script>
+{% endblock %}

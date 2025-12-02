@@ -1,0 +1,246 @@
+{% extends 'base.html' %}
+
+{% block title %}Gestión de Sucursales - Temuco Boutique{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-8">
+        <h2>Gestión de Sucursales</h2>
+        <p class="text-muted">Administra las tiendas físicas.</p>
+    </div>
+    <div class="col-md-4 text-end">
+        <button type="button" class="btn btn-primary" onclick="openCreateModal()">
+            <i class="bi bi-shop"></i> Nueva Sucursal
+        </button>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover" id="branchesTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>Nombre</th>
+                        <th>Dirección</th>
+                        <th>Teléfono</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td colspan="5" class="text-center">Cargando sucursales...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Crear/Editar Sucursal -->
+<div class="modal fade" id="branchModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="branchModalTitle">Nueva Sucursal</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="branchForm">
+                    <input type="hidden" id="branchId" name="id">
+                    <div class="mb-3">
+                        <label for="name" class="form-label">Nombre</label>
+                        <input type="text" class="form-control" id="name" name="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="address" class="form-label">Dirección</label>
+                        <input type="text" class="form-control" id="address" name="address" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="phone" class="form-label">Teléfono</label>
+                        <input type="text" class="form-control" id="phone" name="phone">
+                    </div>
+                    <div id="modalError" class="alert alert-danger d-none"></div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" onclick="saveBranch()">Guardar</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        loadBranches();
+    });
+
+    let allBranches = [];
+
+    async function loadBranches() {
+        const token = localStorage.getItem('access_token');
+        if (!token) {
+            window.location.href = "{% url 'login' %}";
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/branches/', {
+                method: 'GET',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                }
+            });
+
+            if (response.status === 401) {
+                window.location.href = "{% url 'login' %}";
+                return;
+            }
+
+            if (response.status === 403) {
+                document.querySelector('#branchesTable tbody').innerHTML = 
+                    `<tr><td colspan="5" class="text-center text-danger">No tienes permiso para ver las sucursales.</td></tr>`;
+                return;
+            }
+
+            if (!response.ok) {
+                throw new Error('Error al cargar sucursales');
+            }
+
+            allBranches = await response.json();
+            renderBranchesTable(allBranches);
+
+        } catch (error) {
+            console.error('Error:', error);
+            document.querySelector('#branchesTable tbody').innerHTML = 
+                `<tr><td colspan="5" class="text-center text-danger">Error: ${error.message}</td></tr>`;
+        }
+    }
+
+    function renderBranchesTable(branches) {
+        const tbody = document.querySelector('#branchesTable tbody');
+        tbody.innerHTML = '';
+
+        if (branches.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center">No hay sucursales registradas.</td></tr>';
+            return;
+        }
+
+        branches.forEach(b => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${b.id}</td>
+                <td>${b.name}</td>
+                <td>${b.address}</td>
+                <td>${b.phone || '-'}</td>
+                <td>
+                    <a href="/inventory/?branch=${b.id}" class="btn btn-sm btn-info me-1 text-white" title="Gestionar Stock">
+                        <i class="bi bi-box-seam"></i> Inventario
+                    </a>
+                    <button class="btn btn-sm btn-outline-primary me-1" onclick="openEditModal(${b.id})">Editar</button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="deleteBranch(${b.id})">Eliminar</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function openCreateModal() {
+        document.getElementById('branchForm').reset();
+        document.getElementById('branchId').value = '';
+        document.getElementById('branchModalTitle').textContent = 'Nueva Sucursal';
+        document.getElementById('modalError').classList.add('d-none');
+        new bootstrap.Modal(document.getElementById('branchModal')).show();
+    }
+
+    function openEditModal(id) {
+        const branch = allBranches.find(b => b.id === id);
+        if (!branch) return;
+
+        document.getElementById('branchId').value = branch.id;
+        document.getElementById('name').value = branch.name;
+        document.getElementById('address').value = branch.address;
+        document.getElementById('phone').value = branch.phone;
+        
+        document.getElementById('branchModalTitle').textContent = 'Editar Sucursal';
+        document.getElementById('modalError').classList.add('d-none');
+        new bootstrap.Modal(document.getElementById('branchModal')).show();
+    }
+
+    async function saveBranch() {
+        const token = localStorage.getItem('access_token');
+        const form = document.getElementById('branchForm');
+        const errorDiv = document.getElementById('modalError');
+        
+        const formData = new FormData(form);
+        const data = Object.fromEntries(formData.entries());
+        const id = data.id;
+        
+        const method = id ? 'PUT' : 'POST';
+        const url = id ? `/api/branches/${id}/` : '/api/branches/';
+
+        try {
+            const response = await fetch(url, {
+                method: method,
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(data)
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                let errorMsg = 'Error al guardar: ';
+                for (const [key, value] of Object.entries(errorData)) {
+                    errorMsg += `\n${key}: ${value}`;
+                }
+                throw new Error(errorMsg);
+            }
+
+            // Éxito
+            const modalEl = document.getElementById('branchModal');
+            const modal = bootstrap.Modal.getInstance(modalEl);
+            modal.hide();
+            
+            loadBranches();
+            alert('Sucursal guardada exitosamente');
+
+        } catch (error) {
+            console.error('Error:', error);
+            errorDiv.textContent = error.message;
+            errorDiv.classList.remove('d-none');
+        }
+    }
+
+    async function deleteBranch(id) {
+        if(!confirm('¿Está seguro de eliminar esta sucursal?')) return;
+
+        const token = localStorage.getItem('access_token');
+        try {
+            const response = await fetch(`/api/branches/${id}/`, {
+                method: 'DELETE',
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+
+            if (!response.ok) {
+                throw new Error('Error al eliminar sucursal');
+            }
+
+            loadBranches();
+            alert('Sucursal eliminada');
+
+        } catch (error) {
+            console.error('Error:', error);
+            alert(error.message);
+        }
+    }
+</script>
+{% endblock %}

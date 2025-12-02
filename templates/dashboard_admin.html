@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard Admin - Temuco Boutique{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1 class="mb-4">Panel de Administración</h1>
+        <div class="alert alert-info">
+            Bienvenido, {{ user.first_name }} {{ user.last_name }} ({{ user.get_role_display }})
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="card text-white bg-primary mb-3">
+            <div class="card-header">Usuarios</div>
+            <div class="card-body">
+                <h5 class="card-title">Gestión de Usuarios</h5>
+                <p class="card-text">Administrar cuentas y roles.</p>
+                <a href="{% url 'users_list' %}" class="btn btn-light">Ir a Usuarios</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-white bg-success mb-3">
+            <div class="card-header">Ventas Globales</div>
+            <div class="card-body">
+                <h5 class="card-title">Reportes</h5>
+                <p class="card-text">Ver rendimiento de todas las sucursales.</p>
+                <a href="#" class="btn btn-light">Ver Reportes</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-white bg-warning mb-3">
+            <div class="card-header">Sucursales</div>
+            <div class="card-body">
+                <h5 class="card-title">Gestión de Tiendas</h5>
+                <p class="card-text">Crear y administrar sucursales físicas.</p>
+                <a href="{% url 'branches_list' %}" class="btn btn-light">Ir a Sucursales</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

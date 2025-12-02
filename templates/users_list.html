@@ -1,0 +1,437 @@
+{% extends 'base.html' %}
+
+{% block title %}Gestión de Usuarios - Temuco Boutique{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-8">
+        <h2>Gestión de Usuarios</h2>
+        <p class="text-muted">Administra los usuarios del sistema.</p>
+    </div>
+    <div class="col-md-4 text-end">
+        <button type="button" class="btn btn-primary" onclick="openCreateUserModal()">
+            <i class="bi bi-person-plus"></i> Nuevo Usuario
+        </button>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover" id="usersTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>Usuario</th>
+                        <th>Nombre Completo</th>
+                        <th>Email</th>
+                        <th>Rol</th>
+                        <th>RUT</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Las filas se cargarán aquí con JS -->
+                    <tr>
+                        <td colspan="8" class="text-center">Cargando usuarios...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Crear Usuario -->
+<div class="modal fade" id="createUserModal" tabindex="-1" aria-labelledby="createUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="createUserModalLabel">Nuevo Usuario</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="createUserForm">
+                    <input type="hidden" id="userId" name="id">
+                    <div class="mb-3">
+                        <label for="username" class="form-label">Nombre de Usuario</label>
+                        <input type="text" class="form-control" id="username" name="username" required>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="first_name" class="form-label">Nombre</label>
+                            <input type="text" class="form-control" id="first_name" name="first_name" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="last_name" class="form-label">Apellido</label>
+                            <input type="text" class="form-control" id="last_name" name="last_name" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Email</label>
+                        <input type="email" class="form-control" id="email" name="email" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="rut" class="form-label">RUT</label>
+                        <input type="text" class="form-control" id="rut" name="rut" placeholder="12345678-9" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="role" class="form-label">Rol</label>
+                        <select class="form-select" id="role" name="role" required onchange="toggleBranchSelect()">
+                            <option value="admin_cliente">Administrador Cliente</option>
+                            <option value="gerente">Gerente</option>
+                            <option value="vendedor">Vendedor</option>
+                            <option value="cliente_final">Cliente Final</option>
+                        </select>
+                    </div>
+                    
+                    {% if user.role == 'super_admin' %}
+                    <div class="mb-3">
+                        <label for="company" class="form-label">Empresa (Solo Super Admin)</label>
+                        <select class="form-select" id="company" name="company" onchange="loadBranchesForCompany()">
+                            <option value="">Seleccione una empresa...</option>
+                            <!-- Se llenará con JS -->
+                        </select>
+                        <div class="form-text">Asigne una empresa si el usuario es Admin Cliente o personal de tienda.</div>
+                    </div>
+                    {% endif %}
+
+                    <!-- Selector de Sucursal (visible para gerentes y vendedores) -->
+                    <div class="mb-3 d-none" id="branchContainer">
+                        <label for="branch" class="form-label">Sucursal Asignada</label>
+                        <select class="form-select" id="branch" name="branch">
+                            <option value="">Sin sucursal asignada</option>
+                            <!-- Se llenará con JS -->
+                        </select>
+                        <div class="form-text">Asigna al gerente o vendedor a una sucursal específica.</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="password" class="form-label">Contraseña</label>
+                        <input type="password" class="form-control" id="password" name="password">
+                        <div class="form-text">Dejar en blanco para mantener la actual (solo al editar).</div>
+                    </div>
+                    <div id="modalError" class="alert alert-danger d-none"></div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="saveUserBtn">Guardar Usuario</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        loadUsers();
+
+        // Cargar empresas si el selector existe (solo super admin)
+        const companySelect = document.getElementById('company');
+        if (companySelect) {
+            loadCompanies();
+        }
+
+        // Evento para guardar usuario
+        document.getElementById('saveUserBtn').addEventListener('click', saveUser);
+    });
+
+    let allUsers = []; // Store users locally for easier editing
+    let allBranchesForUser = []; // Sucursales cargadas para el formulario
+
+    // Mostrar/Ocultar selector de sucursal según el rol seleccionado
+    function toggleBranchSelect() {
+        const role = document.getElementById('role').value;
+        const branchContainer = document.getElementById('branchContainer');
+        
+        // Solo mostrar selector de sucursal para gerentes y vendedores
+        if (role === 'gerente' || role === 'vendedor') {
+            branchContainer.classList.remove('d-none');
+            loadBranchesForUser();
+        } else {
+            branchContainer.classList.add('d-none');
+            document.getElementById('branch').value = '';
+        }
+    }
+
+    // Cargar sucursales según la empresa del usuario actual o la seleccionada
+    async function loadBranchesForUser() {
+        const token = localStorage.getItem('access_token');
+        try {
+            const response = await fetch('/api/branches/', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            
+            if (response.ok) {
+                allBranchesForUser = await response.json();
+                const select = document.getElementById('branch');
+                select.innerHTML = '<option value="">Sin sucursal asignada</option>';
+                
+                allBranchesForUser.forEach(branch => {
+                    const option = document.createElement('option');
+                    option.value = branch.id;
+                    option.textContent = branch.name;
+                    select.appendChild(option);
+                });
+            }
+        } catch (error) {
+            console.error("Error loading branches:", error);
+        }
+    }
+
+    // Cuando cambia la empresa (solo super admin), recargar sucursales de esa empresa
+    async function loadBranchesForCompany() {
+        const companyId = document.getElementById('company')?.value;
+        if (!companyId) return;
+        
+        // Para super admin, podríamos filtrar por empresa, pero la API ya filtra por tenant
+        // Así que simplemente recargamos
+        await loadBranchesForUser();
+    }
+
+    async function loadCompanies() {
+        const token = localStorage.getItem('access_token');
+        try {
+            const response = await fetch('/api/companies/', {
+                method: 'GET',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                }
+            });
+            
+            if (response.ok) {
+                const companies = await response.json();
+                const select = document.getElementById('company');
+                // Limpiar opciones excepto la primera
+                select.innerHTML = '<option value="">Seleccione una empresa...</option>';
+                
+                companies.forEach(company => {
+                    const option = document.createElement('option');
+                    option.value = company.id;
+                    option.textContent = company.name;
+                    select.appendChild(option);
+                });
+            }
+        } catch (error) {
+            console.error("Error loading companies:", error);
+        }
+    }
+
+    async function loadUsers() {
+        const token = localStorage.getItem('access_token');
+        if (!token) {
+            window.location.href = "{% url 'login' %}";
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/users/', {
+                method: 'GET',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                }
+            });
+
+            if (response.status === 401) {
+                // Token expirado o inválido
+                alert('Sesión expirada. Por favor inicie sesión nuevamente.');
+                window.location.href = "{% url 'login' %}";
+                return;
+            }
+
+            if (!response.ok) {
+                throw new Error('Error al cargar usuarios');
+            }
+
+            allUsers = await response.json();
+            renderUsersTable(allUsers);
+
+        } catch (error) {
+            console.error('Error:', error);
+            const tbody = document.querySelector('#usersTable tbody');
+            tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger">Error al cargar datos: ${error.message}</td></tr>`;
+        }
+    }
+
+    function renderUsersTable(users) {
+        const tbody = document.querySelector('#usersTable tbody');
+        tbody.innerHTML = '';
+
+        if (users.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" class="text-center">No hay usuarios registrados.</td></tr>';
+            return;
+        }
+
+        users.forEach(user => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${user.id}</td>
+                <td>${user.username}</td>
+                <td>${user.first_name} ${user.last_name}</td>
+                <td>${user.email}</td>
+                <td><span class="badge bg-info text-dark">${user.role}</span></td>
+                <td>${user.rut}</td>
+                <td>${user.is_active ? '<span class="badge bg-success">Activo</span>' : '<span class="badge bg-secondary">Inactivo</span>'}</td>
+                <td>
+                    <button class="btn btn-sm btn-outline-primary me-1" onclick="editUser(${user.id})">Editar</button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="deleteUser(${user.id})">Eliminar</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function openCreateUserModal() {
+        document.getElementById('createUserForm').reset();
+        document.getElementById('userId').value = '';
+        document.getElementById('modalError').classList.add('d-none');
+        document.getElementById('createUserModalLabel').textContent = 'Nuevo Usuario';
+        
+        // Reset password required attribute
+        document.getElementById('password').setAttribute('required', '');
+        
+        const modal = new bootstrap.Modal(document.getElementById('createUserModal'));
+        modal.show();
+    }
+
+    async function saveUser() {
+        const token = localStorage.getItem('access_token');
+        const form = document.getElementById('createUserForm');
+        const errorDiv = document.getElementById('modalError');
+        const userId = document.getElementById('userId').value;
+        
+        // Recopilar datos
+        const formData = new FormData(form);
+        const data = Object.fromEntries(formData.entries());
+        
+        // Si la contraseña está vacía y estamos editando, la eliminamos del payload
+        if (userId && !data.password) {
+            delete data.password;
+        }
+
+        // Validación básica
+        if(!data.username || (!userId && !data.password) || !data.rut) {
+            errorDiv.textContent = "Por favor complete los campos obligatorios.";
+            errorDiv.classList.remove('d-none');
+            return;
+        }
+
+        const method = userId ? 'PATCH' : 'POST';
+        const url = userId ? `/api/users/${userId}/` : '/api/users/';
+
+        try {
+            const response = await fetch(url, {
+                method: method,
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(data)
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                // Mostrar errores del backend
+                let errorMsg = 'Error al guardar usuario: ';
+                if (errorData.detail) {
+                    errorMsg += errorData.detail;
+                } else {
+                    for (const [key, value] of Object.entries(errorData)) {
+                        errorMsg += `\n${key}: ${value}`;
+                    }
+                }
+                throw new Error(errorMsg);
+            }
+
+            // Éxito
+            const savedUser = await response.json();
+            
+            // Cerrar modal
+            const modalEl = document.getElementById('createUserModal');
+            const modal = bootstrap.Modal.getInstance(modalEl);
+            modal.hide();
+            
+            // Limpiar form
+            form.reset();
+            errorDiv.classList.add('d-none');
+            
+            // Recargar tabla
+            loadUsers();
+            alert(userId ? 'Usuario actualizado exitosamente' : 'Usuario creado exitosamente');
+
+        } catch (error) {
+            console.error('Error:', error);
+            errorDiv.textContent = error.message;
+            errorDiv.classList.remove('d-none');
+        }
+    }
+
+    function editUser(id) {
+        const user = allUsers.find(u => u.id === id);
+        if (!user) return;
+
+        document.getElementById('userId').value = user.id;
+        document.getElementById('username').value = user.username;
+        document.getElementById('first_name').value = user.first_name;
+        document.getElementById('last_name').value = user.last_name;
+        document.getElementById('email').value = user.email;
+        document.getElementById('rut').value = user.rut;
+        document.getElementById('role').value = user.role;
+        
+        // Manejo del select de empresa (si existe y el usuario tiene empresa)
+        const companySelect = document.getElementById('company');
+        if (companySelect && user.company) {
+            companySelect.value = user.company.id || user.company; // Depende de si viene el objeto o el ID
+        }
+
+        // Manejo del select de sucursal
+        toggleBranchSelect(); // Mostrar/ocultar según rol
+        
+        // Esperar un momento para que se carguen las sucursales y luego asignar el valor
+        setTimeout(() => {
+            const branchSelect = document.getElementById('branch');
+            if (branchSelect && user.branch_id) {
+                branchSelect.value = user.branch_id;
+            }
+        }, 500);
+
+        // Contraseña no es obligatoria al editar
+        document.getElementById('password').value = '';
+        document.getElementById('password').removeAttribute('required');
+
+        document.getElementById('createUserModalLabel').textContent = 'Editar Usuario';
+        document.getElementById('modalError').classList.add('d-none');
+
+        const modal = new bootstrap.Modal(document.getElementById('createUserModal'));
+        modal.show();
+    }
+
+    async function deleteUser(id) {
+        if(!confirm('¿Está seguro de eliminar este usuario?')) return;
+
+        const token = localStorage.getItem('access_token');
+        try {
+            const response = await fetch(`/api/users/${id}/`, {
+                method: 'DELETE',
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+
+            if (!response.ok) {
+                throw new Error('Error al eliminar usuario');
+            }
+
+            loadUsers();
+            alert('Usuario eliminado correctamente');
+
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+</script>
+{% endblock %}

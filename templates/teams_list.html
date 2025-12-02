@@ -1,0 +1,222 @@
+{% extends 'base.html' %}
+
+{% block title %}Equipos de Desarrollo - Temuco Boutique{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2><i class="bi bi-people"></i> Equipos de Desarrollo</h2>
+        <p class="text-muted">Gestiona los equipos que trabajan en las solicitudes de los clientes.</p>
+    </div>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#teamModal" onclick="clearForm()">
+        <i class="bi bi-plus-circle"></i> Nuevo Equipo
+    </button>
+</div>
+
+<!-- Tabla de Equipos -->
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover" id="teamsTable">
+                <thead class="table-dark">
+                    <tr>
+                        <th>ID</th>
+                        <th>Nombre</th>
+                        <th>Especialidad</th>
+                        <th>Tickets Activos</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td colspan="6" class="text-center">Cargando...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Crear/Editar Equipo -->
+<div class="modal fade" id="teamModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalTitle">Nuevo Equipo</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="teamForm">
+                <div class="modal-body">
+                    <input type="hidden" id="teamId">
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Nombre del Equipo <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="teamName" required 
+                               placeholder="Ej: Equipo Frontend">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Especialidad</label>
+                        <input type="text" class="form-control" id="teamSpecialty" 
+                               placeholder="Ej: UI/UX, Backend, Integraciones">
+                        <div class="form-text">Describe en qué se especializa este equipo.</div>
+                    </div>
+                    
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="teamActive" checked>
+                        <label class="form-check-label" for="teamActive">
+                            Equipo Activo
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-save"></i> Guardar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const token = localStorage.getItem('access_token');
+    let editingTeamId = null;
+
+    document.addEventListener('DOMContentLoaded', function() {
+        loadTeams();
+    });
+
+    async function loadTeams() {
+        try {
+            const response = await fetch('/api/teams/', {
+                headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+                credentials: 'same-origin'
+            });
+            
+            if (!response.ok) throw new Error('Error cargando equipos');
+            
+            const data = await response.json();
+            renderTeams(data.results || data);
+        } catch (error) {
+            console.error('Error:', error);
+        }
+    }
+
+    function renderTeams(teams) {
+        const tbody = document.querySelector('#teamsTable tbody');
+        
+        if (teams.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="6" class="text-center text-muted">
+                        <i class="bi bi-inbox"></i> No hay equipos registrados
+                    </td>
+                </tr>`;
+            return;
+        }
+        
+        tbody.innerHTML = teams.map(t => `
+            <tr>
+                <td>${t.id}</td>
+                <td><strong>${t.name}</strong></td>
+                <td>${t.specialty || '<span class="text-muted">-</span>'}</td>
+                <td>
+                    <span class="badge bg-info">${t.tickets_count} tickets</span>
+                </td>
+                <td>
+                    ${t.is_active 
+                        ? '<span class="badge bg-success">Activo</span>' 
+                        : '<span class="badge bg-secondary">Inactivo</span>'}
+                </td>
+                <td>
+                    <button class="btn btn-sm btn-outline-primary" onclick="editTeam(${t.id}, '${t.name}', '${t.specialty || ''}', ${t.is_active})">
+                        <i class="bi bi-pencil"></i>
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="deleteTeam(${t.id}, '${t.name}')">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    function clearForm() {
+        editingTeamId = null;
+        document.getElementById('modalTitle').textContent = 'Nuevo Equipo';
+        document.getElementById('teamId').value = '';
+        document.getElementById('teamName').value = '';
+        document.getElementById('teamSpecialty').value = '';
+        document.getElementById('teamActive').checked = true;
+    }
+
+    function editTeam(id, name, specialty, isActive) {
+        editingTeamId = id;
+        document.getElementById('modalTitle').textContent = 'Editar Equipo';
+        document.getElementById('teamId').value = id;
+        document.getElementById('teamName').value = name;
+        document.getElementById('teamSpecialty').value = specialty;
+        document.getElementById('teamActive').checked = isActive;
+        
+        new bootstrap.Modal(document.getElementById('teamModal')).show();
+    }
+
+    document.getElementById('teamForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const data = {
+            name: document.getElementById('teamName').value,
+            specialty: document.getElementById('teamSpecialty').value,
+            is_active: document.getElementById('teamActive').checked
+        };
+        
+        const url = editingTeamId ? `/api/teams/${editingTeamId}/` : '/api/teams/';
+        const method = editingTeamId ? 'PUT' : 'POST';
+        
+        try {
+            const response = await fetch(url, {
+                method: method,
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+                },
+                credentials: 'same-origin',
+                body: JSON.stringify(data)
+            });
+            
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.detail || 'Error al guardar');
+            }
+            
+            bootstrap.Modal.getInstance(document.getElementById('teamModal')).hide();
+            loadTeams();
+        } catch (error) {
+            alert('Error: ' + error.message);
+        }
+    });
+
+    async function deleteTeam(id, name) {
+        if (!confirm(`¿Estás seguro de eliminar el equipo "${name}"?`)) return;
+        
+        try {
+            const response = await fetch(`/api/teams/${id}/`, {
+                method: 'DELETE',
+                headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+                credentials: 'same-origin'
+            });
+            
+            if (!response.ok) throw new Error('Error al eliminar');
+            
+            loadTeams();
+        } catch (error) {
+            alert('Error: ' + error.message);
+        }
+    }
+</script>
+{% endblock %}

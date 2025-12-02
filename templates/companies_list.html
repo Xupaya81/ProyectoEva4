@@ -1,0 +1,221 @@
+{% extends 'base.html' %}
+
+{% block title %}Gestión de Empresas - Temuco Boutique{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-8">
+        <h2>Gestión de Empresas (Tenants)</h2>
+        <p class="text-muted">Administra las empresas clientes del sistema SaaS.</p>
+    </div>
+    <div class="col-md-4 text-end">
+        <button type="button" class="btn btn-primary" onclick="openCreateModal()">
+            <i class="bi bi-building"></i> Nueva Empresa
+        </button>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover" id="companiesTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>Nombre</th>
+                        <th>Estado</th>
+                        <th>Usuarios</th>
+                        <th>Fecha Creación</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td colspan="6" class="text-center">Cargando empresas...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Crear/Editar Empresa -->
+<div class="modal fade" id="companyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="companyModalTitle">Nueva Empresa</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="companyForm">
+                    <input type="hidden" id="companyId" name="id">
+                    <div class="mb-3">
+                        <label for="name" class="form-label">Nombre de la Empresa</label>
+                        <input type="text" class="form-control" id="name" name="name" required>
+                    </div>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="is_active" name="is_active" checked>
+                        <label class="form-check-label" for="is_active">
+                            Activa
+                        </label>
+                    </div>
+                    <div id="modalError" class="alert alert-danger d-none"></div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" onclick="saveCompany()">Guardar</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        loadCompanies();
+    });
+
+    let allCompanies = [];
+
+    async function loadCompanies() {
+        const token = localStorage.getItem('access_token');
+        if (!token) {
+            window.location.href = "{% url 'login' %}";
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/companies/', {
+                method: 'GET',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                }
+            });
+
+            if (response.status === 401) {
+                window.location.href = "{% url 'login' %}";
+                return;
+            }
+
+            if (!response.ok) throw new Error('Error al cargar empresas');
+
+            allCompanies = await response.json();
+            renderTable(allCompanies);
+
+        } catch (error) {
+            console.error('Error:', error);
+            document.querySelector('#companiesTable tbody').innerHTML = 
+                `<tr><td colspan="6" class="text-center text-danger">${error.message}</td></tr>`;
+        }
+    }
+
+    function renderTable(companies) {
+        const tbody = document.querySelector('#companiesTable tbody');
+        tbody.innerHTML = '';
+
+        if (companies.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center">No hay empresas registradas.</td></tr>';
+            return;
+        }
+
+        companies.forEach(company => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${company.id}</td>
+                <td>${company.name}</td>
+                <td>${company.is_active ? '<span class="badge bg-success">Activa</span>' : '<span class="badge bg-secondary">Inactiva</span>'}</td>
+                <td>${company.user_count || 0}</td>
+                <td>${new Date(company.created_at).toLocaleDateString()}</td>
+                <td>
+                    <button class="btn btn-sm btn-outline-primary me-1" onclick="editCompany(${company.id})">Editar</button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="deleteCompany(${company.id})">Eliminar</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function openCreateModal() {
+        document.getElementById('companyForm').reset();
+        document.getElementById('companyId').value = '';
+        document.getElementById('companyModalTitle').textContent = 'Nueva Empresa';
+        document.getElementById('is_active').checked = true;
+        new bootstrap.Modal(document.getElementById('companyModal')).show();
+    }
+
+    function editCompany(id) {
+        const company = allCompanies.find(c => c.id === id);
+        if (!company) return;
+
+        document.getElementById('companyId').value = company.id;
+        document.getElementById('name').value = company.name;
+        document.getElementById('is_active').checked = company.is_active;
+        
+        document.getElementById('companyModalTitle').textContent = 'Editar Empresa';
+        new bootstrap.Modal(document.getElementById('companyModal')).show();
+    }
+
+    async function saveCompany() {
+        const token = localStorage.getItem('access_token');
+        const id = document.getElementById('companyId').value;
+        const name = document.getElementById('name').value;
+        const isActive = document.getElementById('is_active').checked;
+        
+        const method = id ? 'PUT' : 'POST';
+        const url = id ? `/api/companies/${id}/` : '/api/companies/';
+
+        try {
+            const response = await fetch(url, {
+                method: method,
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    name: name,
+                    is_active: isActive
+                })
+            });
+
+            if (!response.ok) {
+                const data = await response.json();
+                throw new Error(data.detail || 'Error al guardar empresa');
+            }
+
+            bootstrap.Modal.getInstance(document.getElementById('companyModal')).hide();
+            loadCompanies();
+            alert('Empresa guardada exitosamente');
+
+        } catch (error) {
+            const errorDiv = document.getElementById('modalError');
+            errorDiv.textContent = error.message;
+            errorDiv.classList.remove('d-none');
+        }
+    }
+
+    async function deleteCompany(id) {
+        if (!confirm('¿Está seguro de eliminar esta empresa? Esto podría eliminar usuarios y datos asociados.')) return;
+
+        const token = localStorage.getItem('access_token');
+        try {
+            const response = await fetch(`/api/companies/${id}/`, {
+                method: 'DELETE',
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+
+            if (!response.ok) throw new Error('Error al eliminar empresa');
+
+            loadCompanies();
+
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+</script>
+{% endblock %}

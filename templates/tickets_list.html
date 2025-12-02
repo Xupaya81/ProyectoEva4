@@ -1,0 +1,342 @@
+{% extends 'base.html' %}
+
+{% block title %}Tickets de Soporte - Temuco Boutique{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2><i class="bi bi-ticket-detailed"></i> 
+            {% if user.role == 'admin_cliente' %}
+                Mis Solicitudes
+            {% else %}
+                Panel de Tickets
+            {% endif %}
+        </h2>
+        <p class="text-muted">
+            {% if user.role == 'admin_cliente' %}
+                Gestiona tus solicitudes de soporte y personalización.
+            {% else %}
+                Administra todas las solicitudes de los clientes.
+            {% endif %}
+        </p>
+    </div>
+    {% if user.role == 'admin_cliente' %}
+    <a href="{% url 'ticket_create' %}" class="btn btn-primary">
+        <i class="bi bi-plus-circle"></i> Nueva Solicitud
+    </a>
+    {% endif %}
+</div>
+
+<!-- Filtros (solo para super_admin) -->
+{% if user.role == 'super_admin' %}
+<div class="card mb-4">
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-3">
+                <label class="form-label">Estado</label>
+                <select class="form-select form-select-sm" id="filterStatus" onchange="loadTickets()">
+                    <option value="">Todos</option>
+                    <option value="new">📥 Nueva</option>
+                    <option value="reviewing">👀 En Revisión</option>
+                    <option value="assigned">👷 Asignada</option>
+                    <option value="in_progress">🔨 En Desarrollo</option>
+                    <option value="testing">🧪 En Testing</option>
+                    <option value="completed">✅ Completada</option>
+                    <option value="delivered">📦 Entregada</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Prioridad</label>
+                <select class="form-select form-select-sm" id="filterPriority" onchange="loadTickets()">
+                    <option value="">Todas</option>
+                    <option value="urgent">Urgente</option>
+                    <option value="high">Alta</option>
+                    <option value="medium">Media</option>
+                    <option value="low">Baja</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Tipo</label>
+                <select class="form-select form-select-sm" id="filterType" onchange="loadTickets()">
+                    <option value="">Todos</option>
+                    <option value="customization">Personalización Visual</option>
+                    <option value="feature">Nueva Funcionalidad</option>
+                    <option value="report">Reporte Personalizado</option>
+                    <option value="bug">Reporte de Error</option>
+                    <option value="support">Soporte Técnico</option>
+                    <option value="other">Otro</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <button class="btn btn-outline-secondary btn-sm" onclick="clearFilters()">
+                    <i class="bi bi-x-circle"></i> Limpiar Filtros
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Contador de tickets -->
+<div class="row mb-3">
+    <div class="col-12">
+        <span class="badge bg-secondary" id="ticketCount">0 tickets</span>
+    </div>
+</div>
+
+<!-- Tabla de Tickets -->
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover" id="ticketsTable">
+                <thead class="table-dark">
+                    <tr>
+                        <th>#</th>
+                        <th>Título</th>
+                        <th>Tipo</th>
+                        <th>Estado</th>
+                        <th>Prioridad</th>
+                        {% if user.role == 'super_admin' %}
+                        <th>Empresa</th>
+                        <th>Asignado</th>
+                        {% endif %}
+                        <th>Fecha</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td colspan="9" class="text-center">Cargando...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para asignar ticket (super_admin) -->
+{% if user.role == 'super_admin' %}
+<div class="modal fade" id="assignModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Asignar Ticket #<span id="assignTicketId"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Equipo de Desarrollo</label>
+                    <select class="form-select" id="assignTeam">
+                        <option value="">Seleccionar equipo...</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Prioridad</label>
+                    <select class="form-select" id="assignPriority">
+                        <option value="low">Baja</option>
+                        <option value="medium" selected>Media</option>
+                        <option value="high">Alta</option>
+                        <option value="urgent">Urgente</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Horas Estimadas</label>
+                    <input type="number" class="form-control" id="assignHours" placeholder="Ej: 8">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" onclick="saveAssignment()">Asignar</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const token = localStorage.getItem('access_token');
+    const userRole = '{{ user.role }}';
+    let currentTicketId = null;
+
+    document.addEventListener('DOMContentLoaded', function() {
+        loadTickets();
+        {% if user.role == 'super_admin' %}
+        loadTeams();
+        {% endif %}
+    });
+
+    async function loadTickets() {
+        let url = '/api/tickets/';
+        const params = new URLSearchParams();
+        
+        {% if user.role == 'super_admin' %}
+        const status = document.getElementById('filterStatus').value;
+        const priority = document.getElementById('filterPriority').value;
+        const type = document.getElementById('filterType').value;
+        
+        if (status) params.append('status', status);
+        if (priority) params.append('priority', priority);
+        if (type) params.append('ticket_type', type);
+        {% endif %}
+        
+        if (params.toString()) url += '?' + params.toString();
+        
+        try {
+            const response = await fetch(url, {
+                headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+                credentials: 'same-origin'
+            });
+            
+            if (!response.ok) throw new Error('Error cargando tickets');
+            
+            const data = await response.json();
+            renderTickets(data.results || data);
+        } catch (error) {
+            console.error('Error:', error);
+        }
+    }
+
+    function renderTickets(tickets) {
+        const tbody = document.querySelector('#ticketsTable tbody');
+        document.getElementById('ticketCount').textContent = `${tickets.length} tickets`;
+        
+        if (tickets.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="9" class="text-center text-muted">
+                        <i class="bi bi-inbox"></i> No hay tickets
+                    </td>
+                </tr>`;
+            return;
+        }
+        
+        tbody.innerHTML = tickets.map(t => `
+            <tr>
+                <td><strong>#${t.id}</strong></td>
+                <td>
+                    <a href="/tickets/${t.id}/" class="text-decoration-none">
+                        ${t.title}
+                    </a>
+                    ${t.comments_count > 0 ? `<span class="badge bg-info ms-1">${t.comments_count} <i class="bi bi-chat"></i></span>` : ''}
+                </td>
+                <td><span class="badge bg-secondary">${t.type_display}</span></td>
+                <td>${getStatusBadge(t.status, t.status_display)}</td>
+                <td>${getPriorityBadge(t.priority)}</td>
+                ${userRole === 'super_admin' ? `
+                <td>${t.company_name || '-'}</td>
+                <td>${t.assigned_team_name || '<span class="text-muted">Sin asignar</span>'}</td>
+                ` : ''}
+                <td><small>${new Date(t.created_at).toLocaleDateString()}</small></td>
+                <td>
+                    <a href="/tickets/${t.id}/" class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-eye"></i>
+                    </a>
+                    ${userRole === 'super_admin' && !t.assigned_team ? `
+                    <button class="btn btn-sm btn-outline-success" onclick="openAssignModal(${t.id})">
+                        <i class="bi bi-person-plus"></i>
+                    </button>
+                    ` : ''}
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    function getStatusBadge(status, display) {
+        const colors = {
+            'new': 'primary',
+            'reviewing': 'info',
+            'assigned': 'warning',
+            'in_progress': 'warning',
+            'testing': 'info',
+            'completed': 'success',
+            'delivered': 'secondary'
+        };
+        return `<span class="badge bg-${colors[status] || 'secondary'}">${display}</span>`;
+    }
+
+    function getPriorityBadge(priority) {
+        const config = {
+            'urgent': { color: 'danger', text: '🔴 Urgente' },
+            'high': { color: 'warning', text: '🟠 Alta' },
+            'medium': { color: 'info', text: '🟡 Media' },
+            'low': { color: 'secondary', text: '🟢 Baja' }
+        };
+        const p = config[priority] || config['medium'];
+        return `<span class="badge bg-${p.color}">${p.text}</span>`;
+    }
+
+    {% if user.role == 'super_admin' %}
+    async function loadTeams() {
+        try {
+            const response = await fetch('/api/teams/', {
+                headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+                credentials: 'same-origin'
+            });
+            const data = await response.json();
+            const select = document.getElementById('assignTeam');
+            (data.results || data).forEach(team => {
+                select.innerHTML += `<option value="${team.id}">${team.name}</option>`;
+            });
+        } catch (error) {
+            console.error('Error cargando equipos:', error);
+        }
+    }
+
+    function openAssignModal(ticketId) {
+        currentTicketId = ticketId;
+        document.getElementById('assignTicketId').textContent = ticketId;
+        new bootstrap.Modal(document.getElementById('assignModal')).show();
+    }
+
+    async function saveAssignment() {
+        const teamId = document.getElementById('assignTeam').value;
+        const priority = document.getElementById('assignPriority').value;
+        const hours = document.getElementById('assignHours').value;
+        
+        try {
+            // Asignar equipo
+            if (teamId) {
+                await fetch(`/api/tickets/${currentTicketId}/assign/`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ team_id: teamId })
+                });
+            }
+            
+            // Actualizar prioridad y horas
+            await fetch(`/api/tickets/${currentTicketId}/`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+                },
+                credentials: 'same-origin',
+                body: JSON.stringify({ 
+                    priority: priority,
+                    estimated_hours: hours || null
+                })
+            });
+            
+            bootstrap.Modal.getInstance(document.getElementById('assignModal')).hide();
+            loadTickets();
+        } catch (error) {
+            alert('Error al asignar ticket');
+        }
+    }
+
+    function clearFilters() {
+        document.getElementById('filterStatus').value = '';
+        document.getElementById('filterPriority').value = '';
+        document.getElementById('filterType').value = '';
+        loadTickets();
+    }
+    {% endif %}
+</script>
+{% endblock %}

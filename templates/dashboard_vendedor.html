@@ -1,0 +1,240 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard Vendedor - Temuco Boutique{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h2><i class="bi bi-person-badge"></i> Panel de Vendedor</h2>
+        <p class="text-muted">Bienvenido, <strong>{{ user.first_name }} {{ user.last_name }}</strong></p>
+    </div>
+</div>
+
+<!-- Tarjetas de Resumen -->
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card bg-success text-white">
+            <div class="card-body text-center">
+                <h6><i class="bi bi-currency-dollar"></i> Mis Ventas Hoy</h6>
+                <h2 id="mySalesToday">$0</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-info text-white">
+            <div class="card-body text-center">
+                <h6><i class="bi bi-receipt"></i> Transacciones Hoy</h6>
+                <h2 id="myTransactionsToday">0</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-primary text-white">
+            <div class="card-body text-center">
+                <h6><i class="bi bi-geo-alt"></i> Mi Sucursal</h6>
+                <h4 id="myBranch">-</h4>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Acciones Principales -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-success text-white">
+                <i class="bi bi-cart-plus"></i> Nueva Venta
+            </div>
+            <div class="card-body d-flex flex-column">
+                <h5 class="card-title">Registrar Venta en Caja</h5>
+                <p class="card-text flex-grow-1">Accede al Punto de Venta (POS) para registrar ventas, seleccionar productos y procesar pagos.</p>
+                <a href="{% url 'pos' %}" class="btn btn-success btn-lg">
+                    <i class="bi bi-cart3"></i> Ir al POS
+                </a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-secondary text-white">
+                <i class="bi bi-clock-history"></i> Mis Ventas
+            </div>
+            <div class="card-body d-flex flex-column">
+                <h5 class="card-title">Historial de Ventas</h5>
+                <p class="card-text flex-grow-1">Revisa las ventas que has realizado hoy y consulta detalles de cada transacción.</p>
+                <button class="btn btn-secondary btn-lg" data-bs-toggle="modal" data-bs-target="#mySalesModal">
+                    <i class="bi bi-list-ul"></i> Ver Mis Ventas
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Últimas Ventas del Día -->
+<div class="card shadow-sm">
+    <div class="card-header bg-light">
+        <i class="bi bi-table"></i> Mis Últimas Ventas de Hoy
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover table-sm" id="recentSalesTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>Hora</th>
+                        <th>Total</th>
+                        <th>Método Pago</th>
+                        <th>Productos</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td colspan="5" class="text-center">Cargando...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Todas Mis Ventas -->
+<div class="modal fade" id="mySalesModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-receipt"></i> Todas Mis Ventas de Hoy</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <table class="table table-striped" id="allMySalesTable">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Hora</th>
+                            <th>Total</th>
+                            <th>Método</th>
+                            <th>Items</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    loadMyStats();
+    loadMySales();
+});
+
+async function loadMyStats() {
+    const token = localStorage.getItem('access_token');
+    
+    try {
+        // Obtener info del usuario
+        const userResp = await fetch('/api/users/me/', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        if (userResp.ok) {
+            const user = await userResp.json();
+            document.getElementById('myBranch').textContent = user.branch_name || 'Sin asignar';
+        }
+    } catch (error) {
+        console.error('Error loading user info:', error);
+    }
+}
+
+async function loadMySales() {
+    const token = localStorage.getItem('access_token');
+    
+    try {
+        // Obtener ventas de hoy
+        const today = new Date().toISOString().split('T')[0];
+        const response = await fetch(`/api/sales/?date_from=${today}`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        if (response.status === 403) {
+            document.querySelector('#recentSalesTable tbody').innerHTML = 
+                `<tr><td colspan="5" class="text-center text-warning">Sin permisos para ver ventas</td></tr>`;
+            return;
+        }
+        
+        if (!response.ok) {
+            throw new Error('Error cargando ventas');
+        }
+        
+        const sales = await response.json();
+        
+        // Calcular estadísticas
+        let totalToday = 0;
+        let countToday = 0;
+        
+        const paymentLabels = {
+            'cash': 'Efectivo',
+            'card': 'Tarjeta',
+            'transfer': 'Transferencia'
+        };
+        
+        sales.forEach(sale => {
+            totalToday += parseFloat(sale.total);
+            countToday++;
+        });
+        
+        document.getElementById('mySalesToday').textContent = `$${totalToday.toLocaleString()}`;
+        document.getElementById('myTransactionsToday').textContent = countToday;
+        
+        // Renderizar tabla de ventas recientes (últimas 5)
+        const recentTbody = document.querySelector('#recentSalesTable tbody');
+        const allTbody = document.querySelector('#allMySalesTable tbody');
+        
+        if (sales.length === 0) {
+            recentTbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted"><i class="bi bi-inbox"></i> No hay ventas registradas hoy. ¡A vender!</td></tr>';
+            allTbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No hay ventas hoy</td></tr>';
+            return;
+        }
+        
+        // Últimas 5 para tabla principal
+        const recentSales = sales.slice(0, 5);
+        recentTbody.innerHTML = recentSales.map(sale => {
+            const time = new Date(sale.date).toLocaleTimeString();
+            const itemCount = sale.items ? sale.items.length : 0;
+            return `
+                <tr>
+                    <td><strong>#${sale.id}</strong></td>
+                    <td>${time}</td>
+                    <td class="text-success fw-bold">$${parseFloat(sale.total).toLocaleString()}</td>
+                    <td><span class="badge bg-info">${paymentLabels[sale.payment_method] || sale.payment_method}</span></td>
+                    <td>${itemCount} producto(s)</td>
+                </tr>
+            `;
+        }).join('');
+        
+        // Todas para el modal
+        allTbody.innerHTML = sales.map(sale => {
+            const time = new Date(sale.date).toLocaleTimeString();
+            const itemCount = sale.items ? sale.items.length : 0;
+            return `
+                <tr>
+                    <td>#${sale.id}</td>
+                    <td>${time}</td>
+                    <td class="text-success">$${parseFloat(sale.total).toLocaleString()}</td>
+                    <td>${paymentLabels[sale.payment_method] || sale.payment_method}</td>
+                    <td>${itemCount}</td>
+                </tr>
+            `;
+        }).join('');
+        
+    } catch (error) {
+        console.error('Error:', error);
+        document.querySelector('#recentSalesTable tbody').innerHTML = 
+            `<tr><td colspan="5" class="text-center text-danger">Error al cargar ventas</td></tr>`;
+    }
+}
+</script>
+{% endblock %}

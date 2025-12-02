@@ -1,0 +1,188 @@
+{% extends 'base.html' %}
+
+{% block title %}Nueva Solicitud - Temuco Boutique{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0"><i class="bi bi-plus-circle"></i> Nueva Solicitud</h4>
+            </div>
+            <div class="card-body">
+                <form id="ticketForm">
+                    <div class="mb-3">
+                        <label class="form-label">Tipo de Solicitud <span class="text-danger">*</span></label>
+                        <select class="form-select" id="ticketType" required>
+                            <option value="">Selecciona un tipo...</option>
+                            <option value="customization">🎨 Personalización Visual</option>
+                            <option value="feature">⚡ Nueva Funcionalidad</option>
+                            <option value="report">📊 Reporte Personalizado</option>
+                            <option value="bug">🐛 Reporte de Error</option>
+                            <option value="support">🛠️ Soporte Técnico</option>
+                            <option value="other">📝 Otro</option>
+                        </select>
+                        <div class="form-text">
+                            Selecciona el tipo que mejor describa tu solicitud.
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Título <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="ticketTitle" 
+                               placeholder="Ej: Cambiar colores de la tienda a azul marino" 
+                               maxlength="200" required>
+                        <div class="form-text">
+                            Un resumen corto de lo que necesitas (máx. 200 caracteres).
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Descripción <span class="text-danger">*</span></label>
+                        <textarea class="form-control" id="ticketDescription" rows="6" 
+                                  placeholder="Describe en detalle lo que necesitas. Incluye cualquier referencia, ejemplo o especificación que nos ayude a entender mejor tu solicitud..."
+                                  required></textarea>
+                        <div class="form-text">
+                            Cuanto más detalle proporciones, mejor podremos ayudarte.
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label">Archivo Adjunto (opcional)</label>
+                        <input type="file" class="form-control" id="ticketAttachment" 
+                               accept=".jpg,.jpeg,.png,.gif,.pdf,.doc,.docx,.zip">
+                        <div class="form-text">
+                            Puedes adjuntar imágenes, documentos o archivos que ayuden a explicar tu solicitud.
+                            <br>Formatos permitidos: JPG, PNG, GIF, PDF, DOC, DOCX, ZIP (máx. 5MB)
+                        </div>
+                    </div>
+
+                    <!-- Ejemplos según tipo -->
+                    <div class="alert alert-info" id="typeHelp" style="display: none;">
+                        <h6><i class="bi bi-lightbulb"></i> Consejos para este tipo de solicitud:</h6>
+                        <div id="typeHelpText"></div>
+                    </div>
+
+                    <div class="d-flex justify-content-between">
+                        <a href="{% url 'tickets_list' %}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left"></i> Cancelar
+                        </a>
+                        <button type="submit" class="btn btn-primary" id="submitBtn">
+                            <i class="bi bi-send"></i> Enviar Solicitud
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const token = localStorage.getItem('access_token');
+    
+    const typeHelpTexts = {
+        'customization': `
+            <ul class="mb-0">
+                <li>Indica los colores exactos (códigos HEX si los tienes)</li>
+                <li>Adjunta tu logo en alta resolución</li>
+                <li>Comparte referencias de diseños que te gusten</li>
+            </ul>
+        `,
+        'feature': `
+            <ul class="mb-0">
+                <li>Describe qué problema resolvería esta funcionalidad</li>
+                <li>Explica cómo te gustaría que funcionara</li>
+                <li>Indica si es urgente o puede esperar</li>
+            </ul>
+        `,
+        'report': `
+            <ul class="mb-0">
+                <li>¿Qué datos necesitas ver en el reporte?</li>
+                <li>¿Con qué frecuencia lo usarías?</li>
+                <li>¿Necesitas exportarlo a Excel/PDF?</li>
+            </ul>
+        `,
+        'bug': `
+            <ul class="mb-0">
+                <li>Describe paso a paso cómo reproducir el error</li>
+                <li>Adjunta capturas de pantalla si es posible</li>
+                <li>Indica qué navegador y dispositivo usas</li>
+            </ul>
+        `,
+        'support': `
+            <ul class="mb-0">
+                <li>Describe el problema que estás experimentando</li>
+                <li>¿Desde cuándo ocurre?</li>
+                <li>¿Qué has intentado para solucionarlo?</li>
+            </ul>
+        `,
+        'other': `
+            <ul class="mb-0">
+                <li>Describe tu solicitud lo más detalladamente posible</li>
+                <li>Incluye cualquier contexto relevante</li>
+            </ul>
+        `
+    };
+
+    document.getElementById('ticketType').addEventListener('change', function() {
+        const helpDiv = document.getElementById('typeHelp');
+        const helpText = document.getElementById('typeHelpText');
+        
+        if (this.value && typeHelpTexts[this.value]) {
+            helpText.innerHTML = typeHelpTexts[this.value];
+            helpDiv.style.display = 'block';
+        } else {
+            helpDiv.style.display = 'none';
+        }
+    });
+
+    document.getElementById('ticketForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const submitBtn = document.getElementById('submitBtn');
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Enviando...';
+        
+        const formData = new FormData();
+        formData.append('ticket_type', document.getElementById('ticketType').value);
+        formData.append('title', document.getElementById('ticketTitle').value);
+        formData.append('description', document.getElementById('ticketDescription').value);
+        
+        const attachment = document.getElementById('ticketAttachment').files[0];
+        if (attachment) {
+            formData.append('attachment', attachment);
+        }
+        
+        try {
+            const headers = {};
+            if (token) headers['Authorization'] = `Bearer ${token}`;
+            
+            const response = await fetch('/api/tickets/', {
+                method: 'POST',
+                headers: headers,
+                credentials: 'same-origin',
+                body: formData
+            });
+            
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.detail || 'Error al crear ticket');
+            }
+            
+            const ticket = await response.json();
+            
+            // Mostrar mensaje de éxito y redirigir
+            alert('¡Solicitud enviada correctamente! Número de ticket: #' + ticket.id);
+            window.location.href = '/tickets/';
+            
+        } catch (error) {
+            alert('Error: ' + error.message);
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = '<i class="bi bi-send"></i> Enviar Solicitud';
+        }
+    });
+</script>
+{% endblock %}

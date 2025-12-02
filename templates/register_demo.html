@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registro Cliente - Temuco Boutique</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    {% load static %}
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: url("{% static 'images/login-bg.png' %}") no-repeat center center fixed;
+            background-size: cover;
+            position: relative;
+        }
+        
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, rgba(15, 15, 35, 0.92) 0%, rgba(30, 20, 50, 0.88) 50%, rgba(20, 30, 40, 0.9) 100%);
+            z-index: -1;
+        }
+        
+        .register-container {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+        }
+        
+        .register-card {
+            background: rgba(25, 25, 45, 0.85);
+            backdrop-filter: blur(20px);
+            border-radius: 24px;
+            border: 1px solid rgba(138, 43, 226, 0.3);
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5), 0 0 100px rgba(138, 43, 226, 0.1);
+            overflow: hidden;
+            max-width: 500px;
+            width: 100%;
+            padding: 3rem;
+        }
+        
+        .brand-section {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+        
+        .brand-logo {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, #8B5CF6 0%, #06D6A0 100%);
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1.5rem;
+            box-shadow: 0 10px 30px rgba(139, 92, 246, 0.4);
+        }
+        
+        .brand-logo i {
+            font-size: 2.5rem;
+            color: white;
+        }
+        
+        .brand-name {
+            font-size: 2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #fff 0%, #a78bfa 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 0.5rem;
+        }
+        
+        .brand-tagline {
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 1rem;
+        }
+        
+        .demo-badge {
+            display: inline-block;
+            background: linear-gradient(135deg, #06D6A0 0%, #00C896 100%);
+            color: #1a1a2e;
+            padding: 0.5rem 1.5rem;
+            border-radius: 50px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            margin-top: 1rem;
+        }
+        
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+        
+        .form-label {
+            color: rgba(255, 255, 255, 0.8);
+            font-weight: 500;
+            margin-bottom: 0.5rem;
+            font-size: 0.95rem;
+        }
+        
+        .form-control {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 1rem 1.25rem;
+            color: white;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+        
+        .form-control:focus {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: #8B5CF6;
+            box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2);
+            color: white;
+        }
+        
+        .form-control::placeholder {
+            color: rgba(255, 255, 255, 0.4);
+        }
+        
+        .input-group {
+            position: relative;
+        }
+        
+        .input-icon {
+            position: absolute;
+            right: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: rgba(255, 255, 255, 0.4);
+            z-index: 10;
+        }
+        
+        .btn-register {
+            width: 100%;
+            padding: 1rem;
+            border: none;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 1.1rem;
+            background: linear-gradient(135deg, #8B5CF6 0%, #7C3AED 100%);
+            color: white;
+            transition: all 0.3s ease;
+            margin-bottom: 1rem;
+        }
+        
+        .btn-register:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(139, 92, 246, 0.4);
+            background: linear-gradient(135deg, #9D6FFF 0%, #8B5CF6 100%);
+            color: white;
+        }
+        
+        .btn-back {
+            width: 100%;
+            padding: 1rem;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            font-weight: 500;
+            font-size: 1rem;
+            background: transparent;
+            color: rgba(255, 255, 255, 0.7);
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: block;
+            text-align: center;
+        }
+        
+        .btn-back:hover {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: rgba(255, 255, 255, 0.3);
+            color: white;
+        }
+        
+        .features-list {
+            background: rgba(6, 214, 160, 0.1);
+            border: 1px solid rgba(6, 214, 160, 0.2);
+            border-radius: 12px;
+            padding: 1.25rem;
+            margin-bottom: 2rem;
+        }
+        
+        .features-title {
+            color: #06D6A0;
+            font-weight: 600;
+            font-size: 0.9rem;
+            margin-bottom: 0.75rem;
+        }
+        
+        .features-list ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        
+        .features-list li {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 0.85rem;
+            padding: 0.25rem 0;
+        }
+        
+        .features-list li i {
+            color: #06D6A0;
+            margin-right: 0.5rem;
+        }
+        
+        .alert {
+            border-radius: 12px;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            border: none;
+        }
+        
+        .alert-danger {
+            background: rgba(239, 68, 68, 0.15);
+            color: #f87171;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+        
+        .alert-success {
+            background: rgba(6, 214, 160, 0.15);
+            color: #06D6A0;
+            border: 1px solid rgba(6, 214, 160, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <div class="register-container">
+        <div class="register-card">
+            <div class="brand-section">
+                <div class="brand-logo">
+                    <i class="bi bi-bag-heart"></i>
+                </div>
+                <h1 class="brand-name">Temuco Boutique</h1>
+                <p class="brand-tagline">Tu tienda de moda favorita</p>
+                <span class="demo-badge">
+                    <i class="bi bi-person-plus me-1"></i> Registro de Clientes
+                </span>
+            </div>
+            
+            {% if error %}
+            <div class="alert alert-danger">
+                <i class="bi bi-exclamation-triangle me-2"></i>{{ error }}
+            </div>
+            {% endif %}
+            
+            {% if success %}
+            <div class="alert alert-success">
+                <i class="bi bi-check-circle me-2"></i>{{ success }}
+            </div>
+            {% endif %}
+            
+            <div class="features-list">
+                <div class="features-title">
+                    <i class="bi bi-gift me-1"></i> Al registrarte podrás:
+                </div>
+                <ul>
+                    <li><i class="bi bi-check2"></i> Ver nuestro catálogo de productos</li>
+                    <li><i class="bi bi-check2"></i> Agregar productos al carrito</li>
+                    <li><i class="bi bi-check2"></i> Guardar tus favoritos</li>
+                    <li><i class="bi bi-check2"></i> Recibir ofertas exclusivas</li>
+                </ul>
+            </div>
+            
+            <form method="POST" action="{% url 'register_demo' %}">
+                {% csrf_token %}
+                
+                <div class="form-group">
+                    <label class="form-label">Nombre de usuario</label>
+                    <div class="input-group">
+                        <input type="text" class="form-control" name="username" 
+                               placeholder="Elige un nombre de usuario" required 
+                               minlength="4" maxlength="20">
+                        <span class="input-icon"><i class="bi bi-person"></i></span>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">Correo electrónico</label>
+                    <div class="input-group">
+                        <input type="email" class="form-control" name="email" 
+                               placeholder="tu@email.com" required>
+                        <span class="input-icon"><i class="bi bi-envelope"></i></span>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">Contraseña</label>
+                    <div class="input-group">
+                        <input type="password" class="form-control" name="password" 
+                               placeholder="Mínimo 6 caracteres" required minlength="6">
+                        <span class="input-icon"><i class="bi bi-lock"></i></span>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">Confirmar contraseña</label>
+                    <div class="input-group">
+                        <input type="password" class="form-control" name="password_confirm" 
+                               placeholder="Repite tu contraseña" required minlength="6">
+                        <span class="input-icon"><i class="bi bi-lock-fill"></i></span>
+                    </div>
+                </div>
+                
+                <button type="submit" class="btn btn-register">
+                    <i class="bi bi-rocket-takeoff me-2"></i>Crear Cuenta Demo
+                </button>
+                
+                <a href="{% url 'login' %}" class="btn-back">
+                    <i class="bi bi-arrow-left me-2"></i>Volver al inicio de sesión
+                </a>
+            </form>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
