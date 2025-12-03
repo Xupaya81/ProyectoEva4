@@ -32,7 +32,10 @@ from .serializers import (
     SupportTicketCreateSerializer,
     SupportTicketUpdateSerializer,
     TicketCommentSerializer,
+    CustomAttributeSerializer,
+    ProductAttributeValueSerializer,
 )
+from .models import CustomAttribute, ProductAttributeValue
 from permissions.base_permissions import (
     IsSuperAdmin, 
     IsAdminCliente, 
@@ -145,7 +148,7 @@ class ProductViewSet(viewsets.ModelViewSet):
         if self.action in ['list', 'retrieve']:
             permission_classes = [IsAuthenticated, CanAccessPOSData]
         else:
-            permission_classes = [IsAuthenticated, IsAdminClienteOrGerente, IsOwnerOfTenant]
+            permission_classes = [IsAuthenticated, IsAdminClienteOrGerente]
         return [permission() for permission in permission_classes]
 
     def perform_create(self, serializer):
@@ -160,6 +163,59 @@ class ProductViewSet(viewsets.ModelViewSet):
         if user.company:
             return Product.objects.filter(company=user.company)
         return Product.objects.none()
+    
+    @action(detail=True, methods=['post'], url_path='set-attributes')
+    def set_attributes(self, request, pk=None):
+        """
+        Endpoint para guardar/actualizar atributos personalizados de un producto.
+        POST /api/products/{id}/set-attributes/
+        Body: { "attributes": [{"attribute_id": 1, "value": "42 cm"}, ...] }
+        """
+        product = self.get_object()
+        attributes_data = request.data.get('attributes', [])
+        
+        for attr_data in attributes_data:
+            attr_id = attr_data.get('attribute_id')
+            value = attr_data.get('value', '')
+            
+            try:
+                attribute = CustomAttribute.objects.get(
+                    id=attr_id, 
+                    company=request.user.company,
+                    is_active=True
+                )
+                ProductAttributeValue.objects.update_or_create(
+                    product=product,
+                    attribute=attribute,
+                    defaults={'value': value}
+                )
+            except CustomAttribute.DoesNotExist:
+                continue
+        
+        # Retornar producto actualizado
+        serializer = self.get_serializer(product)
+        return Response(serializer.data)
+
+
+class CustomAttributeViewSet(viewsets.ModelViewSet):
+    """
+    Gestión de Atributos Personalizados por Empresa.
+    Permite al admin_cliente crear campos personalizados para sus productos.
+    """
+    queryset = CustomAttribute.objects.all()
+    serializer_class = CustomAttributeSerializer
+    permission_classes = [IsAuthenticated, IsAdminClienteOrGerente]
+    
+    def get_queryset(self):
+        user = self.request.user
+        if user.role == 'super_admin':
+            return CustomAttribute.objects.all()
+        if user.company:
+            return CustomAttribute.objects.filter(company=user.company, is_active=True)
+        return CustomAttribute.objects.none()
+    
+    def perform_create(self, serializer):
+        serializer.save(company=self.request.user.company)
 
 
 class BranchViewSet(viewsets.ModelViewSet):

@@ -18,6 +18,7 @@ from .views import (
     DevelopmentTeamViewSet,
     SupportTicketViewSet,
     TicketCommentViewSet,
+    CustomAttributeViewSet,
 )
 
 router = DefaultRouter()
@@ -30,6 +31,8 @@ router.register(r'branches', BranchViewSet)
 router.register(r'suppliers', SupplierViewSet)
 router.register(r'inventory', InventoryViewSet, basename='inventory')
 router.register(r'purchases', PurchaseViewSet, basename='purchase')
+# Atributos Personalizados
+router.register(r'custom-attributes', CustomAttributeViewSet, basename='custom-attribute')
 # Transacciones
 router.register(r'sales', SaleViewSet, basename='sale')
 router.register(r'cart', OrderViewSet, basename='cart')

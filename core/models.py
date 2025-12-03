@@ -111,6 +111,27 @@ class Supplier(models.Model):
 
 class Product(models.Model):
     """Modelo para los productos que vende la Company."""
+    
+    # Opciones de género
+    GENDER_CHOICES = [
+        ('hombre', 'Hombre'),
+        ('mujer', 'Mujer'),
+        ('unisex', 'Unisex'),
+        ('nino', 'Niño'),
+        ('nina', 'Niña'),
+    ]
+    
+    # Opciones de talla
+    SIZE_CHOICES = [
+        ('XS', 'XS'),
+        ('S', 'S'),
+        ('M', 'M'),
+        ('L', 'L'),
+        ('XL', 'XL'),
+        ('XXL', 'XXL'),
+        ('UNICA', 'Talla Única'),
+    ]
+    
     company = models.ForeignKey(
         Company, 
         on_delete=models.CASCADE, 
@@ -137,6 +158,18 @@ class Product(models.Model):
         verbose_name="Costo"
     )
     category = models.CharField(max_length=50, blank=True, verbose_name="Categoría")
+    
+    # === NUEVOS CAMPOS PARA TIENDA DE ROPA ===
+    brand = models.CharField(max_length=100, blank=True, verbose_name="Marca")
+    color = models.CharField(max_length=50, blank=True, verbose_name="Color")
+    size = models.CharField(max_length=10, blank=True, choices=SIZE_CHOICES, verbose_name="Talla")
+    material = models.CharField(max_length=100, blank=True, verbose_name="Material")
+    gender = models.CharField(max_length=10, blank=True, choices=GENDER_CHOICES, verbose_name="Género")
+    stock = models.PositiveIntegerField(default=0, verbose_name="Stock Disponible")
+    image_url = models.URLField(max_length=500, blank=True, verbose_name="URL de Imagen")
+    is_active = models.BooleanField(default=True, verbose_name="Activo")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de Creación")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Última Actualización")
 
     class Meta:
         verbose_name = 'Producto'
@@ -144,6 +177,94 @@ class Product(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.sku})"
+
+
+# === SISTEMA DE ATRIBUTOS PERSONALIZADOS ===
+
+class CustomAttribute(models.Model):
+    """
+    Atributos personalizados que cada empresa puede definir.
+    Ej: "Largo manga", "Tipo de cuello", "Peso (kg)", "Ancho cintura (cm)"
+    """
+    ATTRIBUTE_TYPES = [
+        ('text', 'Texto'),
+        ('number', 'Número'),
+        ('select', 'Lista de opciones'),
+        ('boolean', 'Sí/No'),
+    ]
+    
+    company = models.ForeignKey(
+        Company,
+        on_delete=models.CASCADE,
+        related_name='custom_attributes',
+        verbose_name="Empresa"
+    )
+    name = models.CharField(max_length=100, verbose_name="Nombre del Atributo")
+    attribute_type = models.CharField(
+        max_length=20, 
+        choices=ATTRIBUTE_TYPES, 
+        default='text',
+        verbose_name="Tipo de Dato"
+    )
+    unit = models.CharField(
+        max_length=20, 
+        blank=True, 
+        verbose_name="Unidad de Medida",
+        help_text="Ej: cm, kg, mm, pulgadas"
+    )
+    options = models.TextField(
+        blank=True,
+        verbose_name="Opciones (para tipo Lista)",
+        help_text="Opciones separadas por coma. Ej: Cuello redondo, Cuello V, Cuello polo"
+    )
+    is_required = models.BooleanField(default=False, verbose_name="¿Es obligatorio?")
+    is_active = models.BooleanField(default=True, verbose_name="Activo")
+    display_order = models.PositiveIntegerField(default=0, verbose_name="Orden de visualización")
+    created_at = models.DateTimeField(auto_now_add=True)
+    
+    class Meta:
+        verbose_name = 'Atributo Personalizado'
+        verbose_name_plural = 'Atributos Personalizados'
+        ordering = ['display_order', 'name']
+        unique_together = ['company', 'name']  # Nombre único por empresa
+    
+    def __str__(self):
+        return f"{self.name} ({self.company.name})"
+    
+    def get_options_list(self):
+        """Retorna las opciones como lista."""
+        if self.options:
+            return [opt.strip() for opt in self.options.split(',')]
+        return []
+
+
+class ProductAttributeValue(models.Model):
+    """
+    Valores de atributos personalizados para cada producto.
+    Relaciona Product con CustomAttribute y guarda el valor.
+    """
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        related_name='custom_values',
+        verbose_name="Producto"
+    )
+    attribute = models.ForeignKey(
+        CustomAttribute,
+        on_delete=models.CASCADE,
+        related_name='values',
+        verbose_name="Atributo"
+    )
+    value = models.TextField(verbose_name="Valor")
+    
+    class Meta:
+        verbose_name = 'Valor de Atributo'
+        verbose_name_plural = 'Valores de Atributos'
+        unique_together = ['product', 'attribute']  # Un valor por atributo por producto
+    
+    def __str__(self):
+        return f"{self.product.name} - {self.attribute.name}: {self.value}"
+
 
 class Inventory(models.Model):
     """Inventario por sucursal y producto (relación Branch x Product)."""

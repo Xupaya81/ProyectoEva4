@@ -4,12 +4,15 @@
 
 {% block content %}
 <div class="row mb-4">
-    <div class="col-md-8">
-        <h2>Inventario</h2>
-        <p class="text-muted">Gestión de stock por sucursal.</p>
+    <div class="col-md-6">
+        <h2><i class="bi bi-box-seam me-2"></i>Inventario</h2>
+        <p class="text-muted">Gestión de productos y stock por sucursal.</p>
     </div>
-    <div class="col-md-4 text-end">
-        <button type="button" class="btn btn-primary" onclick="openAddInventoryModal()">
+    <div class="col-md-6 text-end">
+        <button type="button" class="btn btn-outline-secondary me-2" onclick="openAttributesModal()">
+            <i class="bi bi-gear"></i> Gestionar Atributos
+        </button>
+        <button type="button" class="btn btn-primary" onclick="openCreateProductModal()">
             <i class="bi bi-plus-circle"></i> Registrar Producto
         </button>
     </div>
@@ -21,18 +24,21 @@
             <table class="table table-hover" id="inventoryTable">
                 <thead class="table-light">
                     <tr>
-                        <th>ID</th>
-                        <th>Sucursal</th>
+                        <th>SKU</th>
                         <th>Producto</th>
+                        <th>Marca</th>
+                        <th>Categoría</th>
+                        <th>Talla</th>
+                        <th>Color</th>
+                        <th>Precio</th>
                         <th>Stock</th>
-                        <th>Punto Reorden</th>
                         <th>Estado</th>
                         <th>Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr>
-                        <td colspan="7" class="text-center">Cargando inventario...</td>
+                        <td colspan="10" class="text-center">Cargando productos...</td>
                     </tr>
                 </tbody>
             </table>
@@ -40,77 +46,282 @@
     </div>
 </div>
 
-<!-- Modal Ajuste Stock -->
-<div class="modal fade" id="adjustStockModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
+<!-- ========================================== -->
+<!-- MODAL: REGISTRAR/EDITAR PRODUCTO COMPLETO -->
+<!-- ========================================== -->
+<div class="modal fade" id="productModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
         <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Ajustar Stock</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="productModalTitle">
+                    <i class="bi bi-box-seam me-2"></i>Registrar Producto
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <p>Producto: <strong id="adjustProductName"></strong></p>
-                <p>Sucursal: <strong id="adjustBranchName"></strong></p>
-                <p>Stock Actual: <span id="adjustCurrentStock"></span></p>
-                
-                <form id="adjustStockForm">
-                    <input type="hidden" id="adjustBranchId">
-                    <input type="hidden" id="adjustProductId">
+                <form id="productForm">
+                    <input type="hidden" id="productId">
                     
-                    <div class="mb-3">
-                        <label for="adjustment" class="form-label">Cantidad a Ajustar (+/-)</label>
-                        <input type="number" class="form-control" id="adjustment" required>
-                        <div class="form-text">Use números positivos para agregar stock, negativos para quitar.</div>
+                    <!-- SECCIÓN 1: Información Básica -->
+                    <div class="card mb-3">
+                        <div class="card-header bg-light">
+                            <i class="bi bi-info-circle me-1"></i> Información Básica
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-3 mb-3">
+                                    <label for="sku" class="form-label">SKU <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="sku" placeholder="Ej: POL-001" required>
+                                </div>
+                                <div class="col-md-5 mb-3">
+                                    <label for="name" class="form-label">Nombre del Producto <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="name" placeholder="Ej: Polera Nike Air Max" required>
+                                </div>
+                                <div class="col-md-4 mb-3">
+                                    <label for="brand" class="form-label">Marca</label>
+                                    <input type="text" class="form-control" id="brand" placeholder="Ej: Nike, Adidas">
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-4 mb-3">
+                                    <label for="category" class="form-label">Categoría</label>
+                                    <select class="form-select" id="category">
+                                        <option value="">Seleccionar...</option>
+                                        <option value="Sudaderas">Sudaderas</option>
+                                        <option value="Poleras">Poleras</option>
+                                        <option value="Pantalones">Pantalones</option>
+                                        <option value="Jockeys">Jockeys/Gorras</option>
+                                        <option value="Zapatillas">Zapatillas</option>
+                                        <option value="Accesorios">Accesorios</option>
+                                        <option value="Chaquetas">Chaquetas</option>
+                                        <option value="Shorts">Shorts</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-8 mb-3">
+                                    <label for="description" class="form-label">Descripción</label>
+                                    <input type="text" class="form-control" id="description" placeholder="Descripción breve del producto">
+                                </div>
+                            </div>
+                        </div>
                     </div>
-                    <div id="adjustError" class="alert alert-danger d-none"></div>
+                    
+                    <!-- SECCIÓN 2: Características -->
+                    <div class="card mb-3">
+                        <div class="card-header bg-light">
+                            <i class="bi bi-tags me-1"></i> Características
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-2 mb-3">
+                                    <label for="size" class="form-label">Talla</label>
+                                    <select class="form-select" id="size">
+                                        <option value="">N/A</option>
+                                        <option value="XS">XS</option>
+                                        <option value="S">S</option>
+                                        <option value="M">M</option>
+                                        <option value="L">L</option>
+                                        <option value="XL">XL</option>
+                                        <option value="XXL">XXL</option>
+                                        <option value="UNICA">Talla Única</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-2 mb-3">
+                                    <label for="color" class="form-label">Color</label>
+                                    <input type="text" class="form-control" id="color" placeholder="Ej: Negro">
+                                </div>
+                                <div class="col-md-3 mb-3">
+                                    <label for="material" class="form-label">Material</label>
+                                    <input type="text" class="form-control" id="material" placeholder="Ej: Algodón 100%">
+                                </div>
+                                <div class="col-md-2 mb-3">
+                                    <label for="gender" class="form-label">Género</label>
+                                    <select class="form-select" id="gender">
+                                        <option value="">N/A</option>
+                                        <option value="hombre">Hombre</option>
+                                        <option value="mujer">Mujer</option>
+                                        <option value="unisex">Unisex</option>
+                                        <option value="nino">Niño</option>
+                                        <option value="nina">Niña</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3 mb-3">
+                                    <label for="image_url" class="form-label">URL Imagen</label>
+                                    <input type="url" class="form-control" id="image_url" placeholder="https://...">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- SECCIÓN 3: Atributos Personalizados (Dinámicos) -->
+                    <div class="card mb-3" id="customAttributesCard" style="display: none;">
+                        <div class="card-header bg-light">
+                            <i class="bi bi-sliders me-1"></i> Atributos Personalizados
+                        </div>
+                        <div class="card-body">
+                            <div class="row" id="customAttributesContainer">
+                                <!-- Se llenan dinámicamente -->
+                            </div>
+                            <p class="text-muted small mb-0" id="noCustomAttributes">
+                                No hay atributos personalizados definidos. 
+                                <a href="#" onclick="openAttributesModal(); return false;">Crear atributos</a>
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <!-- SECCIÓN 4: Precios y Stock -->
+                    <div class="card mb-3">
+                        <div class="card-header bg-light">
+                            <i class="bi bi-currency-dollar me-1"></i> Precios y Stock
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-3 mb-3">
+                                    <label for="cost" class="form-label">Costo <span class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">$</span>
+                                        <input type="number" class="form-control" id="cost" min="0" step="1" required>
+                                    </div>
+                                </div>
+                                <div class="col-md-3 mb-3">
+                                    <label for="price" class="form-label">Precio Venta <span class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">$</span>
+                                        <input type="number" class="form-control" id="price" min="0" step="1" required>
+                                    </div>
+                                </div>
+                                <div class="col-md-2 mb-3">
+                                    <label for="stock" class="form-label">Stock Inicial</label>
+                                    <input type="number" class="form-control" id="stock" min="0" value="0">
+                                </div>
+                                <div class="col-md-2 mb-3">
+                                    <label for="margin" class="form-label">Margen</label>
+                                    <input type="text" class="form-control" id="margin" readonly disabled>
+                                </div>
+                                <div class="col-md-2 mb-3 d-flex align-items-end">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="is_active" checked>
+                                        <label class="form-check-label" for="is_active">Activo</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="productFormError" class="alert alert-danger d-none"></div>
                 </form>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="btn btn-primary" onclick="submitAdjustment()">Guardar Ajuste</button>
+                <button type="button" class="btn btn-primary" onclick="saveProduct()">
+                    <i class="bi bi-save me-1"></i>Guardar Producto
+                </button>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Modal Agregar Inventario (Registrar Producto) -->
-<div class="modal fade" id="addInventoryModal" tabindex="-1" aria-hidden="true">
+<!-- ========================================== -->
+<!-- MODAL: GESTIONAR ATRIBUTOS PERSONALIZADOS -->
+<!-- ========================================== -->
+<div class="modal fade" id="attributesModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-secondary text-white">
+                <h5 class="modal-title"><i class="bi bi-gear me-2"></i>Gestionar Atributos Personalizados</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted">
+                    Crea campos adicionales para tus productos. Por ejemplo: "Largo manga (cm)", "Tipo de cuello", "Peso (kg)".
+                </p>
+                
+                <!-- Formulario nuevo atributo -->
+                <div class="card mb-3">
+                    <div class="card-header">Agregar Nuevo Atributo</div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-4 mb-2">
+                                <input type="text" class="form-control" id="newAttrName" placeholder="Nombre (ej: Largo manga)">
+                            </div>
+                            <div class="col-md-2 mb-2">
+                                <select class="form-select" id="newAttrType">
+                                    <option value="text">Texto</option>
+                                    <option value="number">Número</option>
+                                    <option value="select">Lista</option>
+                                    <option value="boolean">Sí/No</option>
+                                </select>
+                            </div>
+                            <div class="col-md-2 mb-2">
+                                <input type="text" class="form-control" id="newAttrUnit" placeholder="Unidad (cm, kg)">
+                            </div>
+                            <div class="col-md-2 mb-2">
+                                <div class="form-check mt-2">
+                                    <input class="form-check-input" type="checkbox" id="newAttrRequired">
+                                    <label class="form-check-label" for="newAttrRequired">Obligatorio</label>
+                                </div>
+                            </div>
+                            <div class="col-md-2 mb-2">
+                                <button class="btn btn-success w-100" onclick="createAttribute()">
+                                    <i class="bi bi-plus"></i> Agregar
+                                </button>
+                            </div>
+                        </div>
+                        <div class="row" id="attrOptionsRow" style="display: none;">
+                            <div class="col-12">
+                                <input type="text" class="form-control" id="newAttrOptions" 
+                                       placeholder="Opciones separadas por coma. Ej: Cuello redondo, Cuello V, Cuello polo">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Lista de atributos existentes -->
+                <h6>Atributos Definidos</h6>
+                <table class="table table-sm" id="attributesTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Nombre</th>
+                            <th>Tipo</th>
+                            <th>Unidad</th>
+                            <th>Obligatorio</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td colspan="5" class="text-center">Cargando...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================== -->
+<!-- MODAL: AJUSTAR STOCK -->
+<!-- ========================================== -->
+<div class="modal fade" id="adjustStockModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Registrar Producto</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <h5 class="modal-title">Ajustar Stock</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <form id="addInventoryForm">
-                    <!-- Contenedor del selector de sucursal (se mostrará solo si es necesario) -->
-                    <div class="mb-3 d-none" id="branchSelectContainer">
-                        <label for="branchSelect" class="form-label">Sucursal</label>
-                        <select class="form-select" id="branchSelect" name="branch" required>
-                            <option value="">Seleccione una sucursal...</option>
-                        </select>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="productSelect" class="form-label">Producto</label>
-                        <select class="form-select" id="productSelect" required>
-                            <option value="">Seleccione un producto...</option>
-                        </select>
-                    </div>
-                    <div class="mb-3">
-                        <label for="initialStock" class="form-label">Stock Inicial</label>
-                        <input type="number" class="form-control" id="initialStock" value="0" min="0" required>
-                    </div>
-                    <div class="mb-3">
-                        <label for="reorderPoint" class="form-label">Punto de Reorden</label>
-                        <input type="number" class="form-control" id="reorderPoint" value="10" min="0" required>
-                    </div>
-                    <div id="addInventoryError" class="alert alert-danger d-none"></div>
-                </form>
+                <p>Producto: <strong id="adjustProductName"></strong></p>
+                <p>Stock Actual: <span class="badge bg-primary" id="adjustCurrentStock"></span></p>
+                
+                <div class="mb-3">
+                    <label for="newStock" class="form-label">Nuevo Stock</label>
+                    <input type="number" class="form-control" id="newStock" min="0" required>
+                </div>
+                <div id="adjustError" class="alert alert-danger d-none"></div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="btn btn-primary" onclick="saveInventory()">Guardar</button>
+                <button type="button" class="btn btn-primary" onclick="saveStockAdjustment()">Guardar</button>
             </div>
         </div>
     </div>
@@ -119,296 +330,513 @@
 
 {% block extra_js %}
 <script>
+    let allProducts = [];
+    let customAttributes = [];
+    let editingProductId = null;
+
     document.addEventListener('DOMContentLoaded', function() {
-        loadInventory();
+        loadProducts();
+        loadCustomAttributes();
+        
+        // Calcular margen automáticamente
+        document.getElementById('cost').addEventListener('input', calculateMargin);
+        document.getElementById('price').addEventListener('input', calculateMargin);
+        
+        // Mostrar/ocultar opciones según tipo de atributo
+        document.getElementById('newAttrType').addEventListener('change', function() {
+            document.getElementById('attrOptionsRow').style.display = 
+                this.value === 'select' ? 'block' : 'none';
+        });
     });
 
-    let inventoryItems = [];
-    let currentUserBranchId = null; // Sucursal asignada al usuario logueado
-
-    // Obtener información del usuario actual (incluyendo su sucursal asignada)
-    async function getCurrentUserBranch() {
-        const token = localStorage.getItem('access_token');
-        try {
-            const response = await fetch('/api/users/me/', {
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-            if (response.ok) {
-                const user = await response.json();
-                currentUserBranchId = user.branch_id || null;
-                return currentUserBranchId;
-            }
-        } catch (error) {
-            console.error("Error getting user info:", error);
-        }
-        return null;
-    }
-
-    async function openAddInventoryModal() {
-        // Primero, obtener la sucursal del usuario si no la tenemos
-        if (!currentUserBranchId) {
-            await getCurrentUserBranch();
-        }
-
-        const urlParams = new URLSearchParams(window.location.search);
-        let branchId = urlParams.get('branch') || currentUserBranchId;
+    function calculateMargin() {
+        const cost = parseFloat(document.getElementById('cost').value) || 0;
+        const price = parseFloat(document.getElementById('price').value) || 0;
+        const marginEl = document.getElementById('margin');
         
-        const branchSelectContainer = document.getElementById('branchSelectContainer');
-        const branchSelect = document.getElementById('branchSelect');
-        
-        document.getElementById('addInventoryForm').reset();
-        document.getElementById('addInventoryError').classList.add('d-none');
-
-        // Cargar productos siempre
-        await loadProducts();
-
-        if (branchId) {
-            // CASO 1: Tenemos sucursal (ya sea de la URL o del usuario)
-            // Ocultamos el selector y asignamos el valor directamente
-            branchSelectContainer.classList.add('d-none');
-            branchSelect.innerHTML = `<option value="${branchId}" selected>Sucursal Actual</option>`;
+        if (cost > 0 && price > 0) {
+            const margin = ((price - cost) / cost * 100).toFixed(1);
+            marginEl.value = margin + '%';
+            marginEl.className = margin >= 0 ? 'form-control text-success' : 'form-control text-danger';
         } else {
-            // CASO 2: No hay sucursal definida (Admin o Super Admin sin sucursal asignada)
-            // Cargamos las sucursales disponibles
-            await loadBranches();
-            
-            if (branchSelect.options.length === 2) {
-                // Solo hay una sucursal, seleccionarla automáticamente
-                branchSelect.selectedIndex = 1;
-                branchSelectContainer.classList.add('d-none');
-            } else if (branchSelect.options.length > 2) {
-                // Múltiples sucursales, mostrar selector
-                branchSelectContainer.classList.remove('d-none');
-            } else {
-                // No hay sucursales
-                alert('No hay sucursales disponibles. Primero debe crear una sucursal.');
-                return;
-            }
-        }
-
-        new bootstrap.Modal(document.getElementById('addInventoryModal')).show();
-    }
-
-    async function loadBranches() {
-        const token = localStorage.getItem('access_token');
-        const response = await fetch('/api/branches/', {
-            headers: { 'Authorization': `Bearer ${token}` }
-        });
-        if (response.ok) {
-            const branches = await response.json();
-            const select = document.getElementById('branchSelect');
-            select.innerHTML = '<option value="">Seleccione una sucursal...</option>';
-            branches.forEach(b => {
-                const option = document.createElement('option');
-                option.value = b.id;
-                option.textContent = b.name;
-                select.appendChild(option);
-            });
+            marginEl.value = '-';
         }
     }
 
+    // =====================
+    // PRODUCTOS
+    // =====================
     async function loadProducts() {
-        const token = localStorage.getItem('access_token');
-        const response = await fetch('/api/products/', {
-            headers: { 'Authorization': `Bearer ${token}` }
-        });
-        if (response.ok) {
-            const products = await response.json();
-            const select = document.getElementById('productSelect');
-            select.innerHTML = '<option value="">Seleccione un producto...</option>';
-            products.forEach(p => {
-                const option = document.createElement('option');
-                option.value = p.id;
-                option.textContent = `${p.name} (SKU: ${p.sku})`;
-                select.appendChild(option);
-            });
-        }
-    }
-
-    async function saveInventory() {
-        const token = localStorage.getItem('access_token');
-        const branchId = document.getElementById('branchSelect').value;
-        const productId = document.getElementById('productSelect').value;
-        const stock = document.getElementById('initialStock').value;
-        const reorderPoint = document.getElementById('reorderPoint').value;
-        const errorDiv = document.getElementById('addInventoryError');
-
-        if (!branchId || !productId) {
-            errorDiv.textContent = "Debe seleccionar sucursal y producto.";
-            errorDiv.classList.remove('d-none');
-            return;
-        }
-
-        try {
-            const response = await fetch('/api/inventory/', {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    branch: branchId,
-                    product: productId,
-                    stock: parseInt(stock),
-                    reorder_point: parseInt(reorderPoint)
-                })
-            });
-
-            if (!response.ok) {
-                const data = await response.json();
-                throw new Error(data.error || data.detail || 'Error al guardar inventario');
-            }
-
-            bootstrap.Modal.getInstance(document.getElementById('addInventoryModal')).hide();
-            loadInventory();
-            alert('Producto asignado correctamente');
-
-        } catch (error) {
-            errorDiv.textContent = error.message;
-            errorDiv.classList.remove('d-none');
-        }
-    }
-
-    async function loadInventory() {
         const token = localStorage.getItem('access_token');
         if (!token) {
             window.location.href = "{% url 'login' %}";
             return;
         }
 
-        // Obtener branch_id de la URL
-        const urlParams = new URLSearchParams(window.location.search);
-        const branchId = urlParams.get('branch');
-        
-        let url = '/api/inventory/';
-        if (branchId) {
-            url += `?branch=${branchId}`;
-            // Actualizar título o UI para reflejar el filtro
-            document.querySelector('h2').textContent = `Inventario (Sucursal ID: ${branchId})`;
-        }
-
         try {
-            const response = await fetch(url, {
-                method: 'GET',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                }
+            const response = await fetch('/api/products/', {
+                headers: { 'Authorization': `Bearer ${token}` }
             });
 
             if (response.status === 401) {
-                alert('Sesión expirada. Por favor inicie sesión nuevamente.');
                 window.location.href = "{% url 'login' %}";
                 return;
             }
 
-            if (!response.ok) {
-                throw new Error('Error al cargar inventario');
-            }
-
-            inventoryItems = await response.json();
-            renderInventoryTable(inventoryItems);
-
+            allProducts = await response.json();
+            renderProductsTable();
         } catch (error) {
             console.error('Error:', error);
-            const tbody = document.querySelector('#inventoryTable tbody');
-            tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">Error al cargar datos: ${error.message}</td></tr>`;
+            document.querySelector('#inventoryTable tbody').innerHTML = 
+                `<tr><td colspan="10" class="text-center text-danger">Error: ${error.message}</td></tr>`;
         }
     }
 
-    function renderInventoryTable(items) {
+    function renderProductsTable() {
         const tbody = document.querySelector('#inventoryTable tbody');
         tbody.innerHTML = '';
 
-        if (items.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" class="text-center">No hay ítems en inventario.</td></tr>';
+        if (allProducts.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="10" class="text-center">No hay productos. ¡Registra el primero!</td></tr>';
             return;
         }
 
-        items.forEach(item => {
-            let statusBadge = '<span class="badge bg-success">OK</span>';
-            if (item.stock <= 0) {
-                statusBadge = '<span class="badge bg-danger">Sin Stock</span>';
-            } else if (item.stock <= item.reorder_point) {
-                statusBadge = '<span class="badge bg-warning text-dark">Bajo Stock</span>';
-            }
-
+        allProducts.forEach(p => {
+            const statusBadge = p.is_active 
+                ? '<span class="badge bg-success">Activo</span>' 
+                : '<span class="badge bg-secondary">Inactivo</span>';
+            const stockBadge = p.stock > 0 
+                ? `<span class="badge bg-primary">${p.stock}</span>`
+                : '<span class="badge bg-danger">0</span>';
+            
             const tr = document.createElement('tr');
             tr.innerHTML = `
-                <td>${item.id}</td>
-                <td>${item.branch_name}</td>
-                <td>${item.product_name}</td>
-                <td>${item.stock}</td>
-                <td>${item.reorder_point}</td>
+                <td><code>${p.sku}</code></td>
+                <td><strong>${p.name}</strong></td>
+                <td>${p.brand || '-'}</td>
+                <td>${p.category || '-'}</td>
+                <td>${p.size || '-'}</td>
+                <td>${p.color || '-'}</td>
+                <td><strong>$${parseInt(p.price).toLocaleString('es-CL')}</strong></td>
+                <td>${stockBadge}</td>
                 <td>${statusBadge}</td>
                 <td>
-                    <button class="btn btn-sm btn-outline-primary" onclick="openAdjustModal(${item.id})">Ajustar Stock</button>
+                    <button class="btn btn-sm btn-outline-primary me-1" onclick="openEditProductModal(${p.id})" title="Editar">
+                        <i class="bi bi-pencil"></i>
+                    </button>
+                    <button class="btn btn-sm btn-outline-info me-1" onclick="openAdjustStockModal(${p.id})" title="Ajustar Stock">
+                        <i class="bi bi-box-arrow-in-down"></i>
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="deleteProduct(${p.id})" title="Eliminar">
+                        <i class="bi bi-trash"></i>
+                    </button>
                 </td>
             `;
             tbody.appendChild(tr);
         });
     }
 
-    function openAdjustModal(itemId) {
-        const item = inventoryItems.find(i => i.id === itemId);
-        if (!item) return;
-
-        document.getElementById('adjustProductName').textContent = item.product_name;
-        document.getElementById('adjustBranchName').textContent = item.branch_name;
-        document.getElementById('adjustCurrentStock').textContent = item.stock;
-        document.getElementById('adjustBranchId').value = item.branch;
-        document.getElementById('adjustProductId').value = item.product;
-        document.getElementById('adjustment').value = '';
-        document.getElementById('adjustError').classList.add('d-none');
-
-        new bootstrap.Modal(document.getElementById('adjustStockModal')).show();
+    function openCreateProductModal() {
+        editingProductId = null;
+        document.getElementById('productForm').reset();
+        document.getElementById('productId').value = '';
+        document.getElementById('productModalTitle').innerHTML = '<i class="bi bi-box-seam me-2"></i>Registrar Nuevo Producto';
+        document.getElementById('is_active').checked = true;
+        document.getElementById('stock').value = 0;
+        document.getElementById('margin').value = '-';
+        document.getElementById('productFormError').classList.add('d-none');
+        
+        // Limpiar valores de atributos personalizados
+        renderCustomAttributeFields();
+        
+        new bootstrap.Modal(document.getElementById('productModal')).show();
     }
 
-    async function submitAdjustment() {
-        const token = localStorage.getItem('access_token');
-        const branchId = document.getElementById('adjustBranchId').value;
-        const productId = document.getElementById('adjustProductId').value;
-        const adjustment = document.getElementById('adjustment').value;
-        const errorDiv = document.getElementById('adjustError');
+    function openEditProductModal(id) {
+        const product = allProducts.find(p => p.id === id);
+        if (!product) return;
 
-        if (!adjustment) {
-            errorDiv.textContent = "Ingrese una cantidad.";
-            errorDiv.classList.remove('d-none');
-            return;
-        }
+        editingProductId = id;
+        document.getElementById('productId').value = product.id;
+        document.getElementById('sku').value = product.sku;
+        document.getElementById('name').value = product.name;
+        document.getElementById('brand').value = product.brand || '';
+        document.getElementById('category').value = product.category || '';
+        document.getElementById('description').value = product.description || '';
+        document.getElementById('size').value = product.size || '';
+        document.getElementById('color').value = product.color || '';
+        document.getElementById('material').value = product.material || '';
+        document.getElementById('gender').value = product.gender || '';
+        document.getElementById('image_url').value = product.image_url || '';
+        document.getElementById('cost').value = product.cost;
+        document.getElementById('price').value = product.price;
+        document.getElementById('stock').value = product.stock || 0;
+        document.getElementById('is_active').checked = product.is_active;
+        
+        calculateMargin();
+        
+        // Cargar valores de atributos personalizados
+        renderCustomAttributeFields(product.custom_attributes || []);
+        
+        document.getElementById('productModalTitle').innerHTML = '<i class="bi bi-pencil me-2"></i>Editar Producto';
+        document.getElementById('productFormError').classList.add('d-none');
+        
+        new bootstrap.Modal(document.getElementById('productModal')).show();
+    }
+
+    async function saveProduct() {
+        const token = localStorage.getItem('access_token');
+        const errorDiv = document.getElementById('productFormError');
+        const id = document.getElementById('productId').value;
+        
+        const data = {
+            sku: document.getElementById('sku').value,
+            name: document.getElementById('name').value,
+            brand: document.getElementById('brand').value,
+            category: document.getElementById('category').value,
+            description: document.getElementById('description').value,
+            size: document.getElementById('size').value,
+            color: document.getElementById('color').value,
+            material: document.getElementById('material').value,
+            gender: document.getElementById('gender').value,
+            image_url: document.getElementById('image_url').value,
+            cost: parseFloat(document.getElementById('cost').value) || 0,
+            price: parseFloat(document.getElementById('price').value) || 0,
+            stock: parseInt(document.getElementById('stock').value) || 0,
+            is_active: document.getElementById('is_active').checked
+        };
+
+        const method = id ? 'PUT' : 'POST';
+        const url = id ? `/api/products/${id}/` : '/api/products/';
 
         try {
-            const response = await fetch('/api/inventory/adjust/', {
-                method: 'POST',
+            const response = await fetch(url, {
+                method: method,
                 headers: {
                     'Authorization': `Bearer ${token}`,
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify({
-                    branch_id: branchId,
-                    product_id: productId,
-                    adjustment: parseInt(adjustment)
-                })
+                body: JSON.stringify(data)
             });
 
             if (!response.ok) {
                 const errorData = await response.json();
-                throw new Error(errorData.error || 'Error al ajustar stock');
+                let errorMsg = 'Error: ';
+                for (const [key, value] of Object.entries(errorData)) {
+                    errorMsg += `${key}: ${value}. `;
+                }
+                throw new Error(errorMsg);
             }
 
-            // Éxito
-            const modalEl = document.getElementById('adjustStockModal');
-            const modal = bootstrap.Modal.getInstance(modalEl);
-            modal.hide();
+            const savedProduct = await response.json();
             
-            loadInventory();
-            alert('Stock ajustado exitosamente');
+            // Guardar atributos personalizados
+            await saveCustomAttributeValues(savedProduct.id);
+            
+            bootstrap.Modal.getInstance(document.getElementById('productModal')).hide();
+            loadProducts();
+            showToast(id ? 'Producto actualizado' : 'Producto creado correctamente');
 
         } catch (error) {
             console.error('Error:', error);
             errorDiv.textContent = error.message;
             errorDiv.classList.remove('d-none');
         }
+    }
+
+    async function saveCustomAttributeValues(productId) {
+        const token = localStorage.getItem('access_token');
+        const attributes = [];
+        
+        customAttributes.forEach(attr => {
+            const input = document.getElementById(`customAttr_${attr.id}`);
+            if (input) {
+                let value = '';
+                if (attr.attribute_type === 'boolean') {
+                    value = input.checked ? 'Sí' : 'No';
+                } else {
+                    value = input.value;
+                }
+                if (value) {
+                    attributes.push({ attribute_id: attr.id, value: value });
+                }
+            }
+        });
+        
+        if (attributes.length > 0) {
+            await fetch(`/api/products/${productId}/set-attributes/`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ attributes: attributes })
+            });
+        }
+    }
+
+    async function deleteProduct(id) {
+        if (!confirm('¿Eliminar este producto? Esta acción no se puede deshacer.')) return;
+
+        const token = localStorage.getItem('access_token');
+        try {
+            const response = await fetch(`/api/products/${id}/`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+
+            if (!response.ok) throw new Error('Error al eliminar');
+
+            loadProducts();
+            showToast('Producto eliminado');
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+
+    // =====================
+    // AJUSTAR STOCK
+    // =====================
+    function openAdjustStockModal(id) {
+        const product = allProducts.find(p => p.id === id);
+        if (!product) return;
+
+        document.getElementById('adjustProductName').textContent = product.name;
+        document.getElementById('adjustCurrentStock').textContent = product.stock;
+        document.getElementById('newStock').value = product.stock;
+        document.getElementById('adjustError').classList.add('d-none');
+        
+        document.getElementById('newStock').dataset.productId = id;
+        
+        new bootstrap.Modal(document.getElementById('adjustStockModal')).show();
+    }
+
+    async function saveStockAdjustment() {
+        const token = localStorage.getItem('access_token');
+        const productId = document.getElementById('newStock').dataset.productId;
+        const newStock = parseInt(document.getElementById('newStock').value);
+        const errorDiv = document.getElementById('adjustError');
+        
+        try {
+            const response = await fetch(`/api/products/${productId}/`, {
+                method: 'PATCH',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ stock: newStock })
+            });
+
+            if (!response.ok) throw new Error('Error al ajustar stock');
+
+            bootstrap.Modal.getInstance(document.getElementById('adjustStockModal')).hide();
+            loadProducts();
+            showToast('Stock actualizado');
+        } catch (error) {
+            errorDiv.textContent = error.message;
+            errorDiv.classList.remove('d-none');
+        }
+    }
+
+    // =====================
+    // ATRIBUTOS PERSONALIZADOS
+    // =====================
+    async function loadCustomAttributes() {
+        const token = localStorage.getItem('access_token');
+        try {
+            const response = await fetch('/api/custom-attributes/', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (response.ok) {
+                customAttributes = await response.json();
+                renderAttributesTable();
+            }
+        } catch (error) {
+            console.error('Error loading attributes:', error);
+        }
+    }
+
+    function renderCustomAttributeFields(existingValues = []) {
+        const container = document.getElementById('customAttributesContainer');
+        const card = document.getElementById('customAttributesCard');
+        const noAttrsMsg = document.getElementById('noCustomAttributes');
+        
+        container.innerHTML = '';
+        
+        if (customAttributes.length === 0) {
+            card.style.display = 'block';
+            noAttrsMsg.style.display = 'block';
+            return;
+        }
+        
+        card.style.display = 'block';
+        noAttrsMsg.style.display = 'none';
+        
+        customAttributes.forEach(attr => {
+            // Buscar valor existente
+            const existingValue = existingValues.find(v => v.attribute === attr.id);
+            const value = existingValue ? existingValue.value : '';
+            
+            const col = document.createElement('div');
+            col.className = 'col-md-4 mb-3';
+            
+            let inputHtml = '';
+            const label = attr.name + (attr.unit ? ` (${attr.unit})` : '') + (attr.is_required ? ' <span class="text-danger">*</span>' : '');
+            
+            switch (attr.attribute_type) {
+                case 'number':
+                    inputHtml = `<input type="number" class="form-control" id="customAttr_${attr.id}" value="${value}" ${attr.is_required ? 'required' : ''}>`;
+                    break;
+                case 'boolean':
+                    inputHtml = `<div class="form-check mt-2">
+                        <input class="form-check-input" type="checkbox" id="customAttr_${attr.id}" ${value === 'Sí' ? 'checked' : ''}>
+                        <label class="form-check-label" for="customAttr_${attr.id}">Sí</label>
+                    </div>`;
+                    break;
+                case 'select':
+                    const options = attr.options_list.map(opt => 
+                        `<option value="${opt}" ${value === opt ? 'selected' : ''}>${opt}</option>`
+                    ).join('');
+                    inputHtml = `<select class="form-select" id="customAttr_${attr.id}" ${attr.is_required ? 'required' : ''}>
+                        <option value="">Seleccionar...</option>
+                        ${options}
+                    </select>`;
+                    break;
+                default: // text
+                    inputHtml = `<input type="text" class="form-control" id="customAttr_${attr.id}" value="${value}" ${attr.is_required ? 'required' : ''}>`;
+            }
+            
+            col.innerHTML = `<label class="form-label">${label}</label>${inputHtml}`;
+            container.appendChild(col);
+        });
+    }
+
+    function openAttributesModal() {
+        renderAttributesTable();
+        new bootstrap.Modal(document.getElementById('attributesModal')).show();
+    }
+
+    function renderAttributesTable() {
+        const tbody = document.querySelector('#attributesTable tbody');
+        tbody.innerHTML = '';
+        
+        if (customAttributes.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No hay atributos definidos</td></tr>';
+            return;
+        }
+        
+        const typeLabels = { text: 'Texto', number: 'Número', select: 'Lista', boolean: 'Sí/No' };
+        
+        customAttributes.forEach(attr => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><strong>${attr.name}</strong></td>
+                <td>${typeLabels[attr.attribute_type] || attr.attribute_type}</td>
+                <td>${attr.unit || '-'}</td>
+                <td>${attr.is_required ? '<span class="badge bg-warning">Sí</span>' : 'No'}</td>
+                <td>
+                    <button class="btn btn-sm btn-outline-danger" onclick="deleteAttribute(${attr.id})">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    async function createAttribute() {
+        const token = localStorage.getItem('access_token');
+        const name = document.getElementById('newAttrName').value.trim();
+        const type = document.getElementById('newAttrType').value;
+        const unit = document.getElementById('newAttrUnit').value.trim();
+        const options = document.getElementById('newAttrOptions').value.trim();
+        const required = document.getElementById('newAttrRequired').checked;
+        
+        if (!name) {
+            alert('Ingresa un nombre para el atributo');
+            return;
+        }
+        
+        try {
+            const response = await fetch('/api/custom-attributes/', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    name: name,
+                    attribute_type: type,
+                    unit: unit,
+                    options: options,
+                    is_required: required
+                })
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.name || 'Error al crear atributo');
+            }
+
+            // Limpiar formulario
+            document.getElementById('newAttrName').value = '';
+            document.getElementById('newAttrUnit').value = '';
+            document.getElementById('newAttrOptions').value = '';
+            document.getElementById('newAttrRequired').checked = false;
+            document.getElementById('newAttrType').value = 'text';
+            document.getElementById('attrOptionsRow').style.display = 'none';
+            
+            await loadCustomAttributes();
+            showToast('Atributo creado correctamente');
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+
+    async function deleteAttribute(id) {
+        if (!confirm('¿Eliminar este atributo? Se eliminarán todos los valores asociados.')) return;
+
+        const token = localStorage.getItem('access_token');
+        try {
+            const response = await fetch(`/api/custom-attributes/${id}/`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+
+            if (!response.ok) throw new Error('Error al eliminar');
+
+            await loadCustomAttributes();
+            showToast('Atributo eliminado');
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+
+    // =====================
+    // UTILIDADES
+    // =====================
+    function showToast(message) {
+        let container = document.getElementById('toastContainer');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'toastContainer';
+            container.className = 'toast-container position-fixed bottom-0 end-0 p-3';
+            document.body.appendChild(container);
+        }
+
+        const toast = document.createElement('div');
+        toast.className = 'toast align-items-center text-white bg-success border-0';
+        toast.innerHTML = `
+            <div class="d-flex">
+                <div class="toast-body"><i class="bi bi-check-circle me-2"></i>${message}</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+            </div>
+        `;
+        container.appendChild(toast);
+        
+        const bsToast = new bootstrap.Toast(toast);
+        bsToast.show();
+        toast.addEventListener('hidden.bs.toast', () => toast.remove());
     }
 </script>
 {% endblock %}

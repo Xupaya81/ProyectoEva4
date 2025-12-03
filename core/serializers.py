@@ -2,7 +2,7 @@ from django.utils import timezone
 from django.db import transaction
 from rest_framework import serializers
 from django.core.validators import MinValueValidator
-from .models import Product, Branch, Inventory, Sale, SaleItem, Order, OrderItem
+from .models import Product, Branch, Inventory, Sale, SaleItem, Order, OrderItem, CustomAttribute, ProductAttributeValue
 from rest_framework import serializers
 from permissions.object_permissions import IsOwnerOfTenant
 from .models import (
@@ -12,13 +12,15 @@ from .models import (
     Supplier, 
     Product, 
     Inventory, 
-    Sale,         # <-- Aseguramos la importación
-    SaleItem,     # <-- Aseguramos la importación
-    Order,        # <-- Aseguramos la importación
-    OrderItem,    # <-- Aseguramos la importación
+    Sale,
+    SaleItem,
+    Order,
+    OrderItem,
     DevelopmentTeam,
     SupportTicket,
-    TicketComment
+    TicketComment,
+    CustomAttribute,
+    ProductAttributeValue
 )
 from users.validators import validate_rut_chileno
 
@@ -56,11 +58,48 @@ class BranchSerializer(serializers.ModelSerializer):
         read_only_fields = ('company',) 
 
 
+# === SERIALIZERS DE ATRIBUTOS PERSONALIZADOS ===
+
+class CustomAttributeSerializer(serializers.ModelSerializer):
+    """Serializer para gestionar atributos personalizados por empresa."""
+    options_list = serializers.SerializerMethodField()
+    
+    class Meta:
+        model = CustomAttribute
+        fields = (
+            'id', 'company', 'name', 'attribute_type', 'unit', 
+            'options', 'options_list', 'is_required', 'is_active', 'display_order', 'created_at'
+        )
+        read_only_fields = ('company', 'created_at')
+    
+    def get_options_list(self, obj):
+        return obj.get_options_list()
+
+
+class ProductAttributeValueSerializer(serializers.ModelSerializer):
+    """Serializer para valores de atributos en productos."""
+    attribute_name = serializers.CharField(source='attribute.name', read_only=True)
+    attribute_type = serializers.CharField(source='attribute.attribute_type', read_only=True)
+    attribute_unit = serializers.CharField(source='attribute.unit', read_only=True)
+    
+    class Meta:
+        model = ProductAttributeValue
+        fields = ('id', 'product', 'attribute', 'attribute_name', 'attribute_type', 'attribute_unit', 'value')
+        read_only_fields = ('product',)
+
+
 class ProductSerializer(serializers.ModelSerializer):
+    """Serializer de productos con atributos personalizados incluidos."""
+    custom_attributes = ProductAttributeValueSerializer(source='custom_values', many=True, read_only=True)
+    
     class Meta:
         model = Product
-        fields = ('id', 'company', 'sku', 'name', 'description', 'price', 'cost', 'category')
-        read_only_fields = ('company',)
+        fields = (
+            'id', 'company', 'sku', 'name', 'description', 'price', 'cost', 'category',
+            'brand', 'color', 'size', 'material', 'gender', 'stock', 'image_url', 
+            'is_active', 'created_at', 'updated_at', 'custom_attributes'
+        )
+        read_only_fields = ('company', 'created_at', 'updated_at')
 
 
 class InventorySerializer(serializers.ModelSerializer):

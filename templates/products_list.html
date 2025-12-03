@@ -23,15 +23,19 @@
                     <tr>
                         <th>SKU</th>
                         <th>Nombre</th>
+                        <th>Marca</th>
                         <th>Categoría</th>
+                        <th>Talla</th>
+                        <th>Color</th>
                         <th>Precio</th>
-                        <th>Costo</th>
+                        <th>Stock</th>
+                        <th>Estado</th>
                         <th>Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr>
-                        <td colspan="6" class="text-center">Cargando productos...</td>
+                        <td colspan="10" class="text-center">Cargando productos...</td>
                     </tr>
                 </tbody>
             </table>
@@ -41,47 +45,140 @@
 
 <!-- Modal Crear/Editar Producto -->
 <div class="modal fade" id="productModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-lg">
         <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="productModalTitle">Nuevo Producto</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="productModalTitle"><i class="bi bi-box-seam me-2"></i>Nuevo Producto</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <form id="productForm">
                     <input type="hidden" id="productId" name="id">
-                    <div class="mb-3">
-                        <label for="sku" class="form-label">SKU</label>
-                        <input type="text" class="form-control" id="sku" name="sku" required>
+                    
+                    <!-- Información Básica -->
+                    <h6 class="text-muted mb-3"><i class="bi bi-info-circle me-1"></i>Información Básica</h6>
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label for="sku" class="form-label">SKU <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="sku" name="sku" placeholder="Ej: POL-001" required>
+                        </div>
+                        <div class="col-md-8 mb-3">
+                            <label for="name" class="form-label">Nombre del Producto <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="name" name="name" placeholder="Ej: Polera Nike Air" required>
+                        </div>
                     </div>
-                    <div class="mb-3">
-                        <label for="name" class="form-label">Nombre</label>
-                        <input type="text" class="form-control" id="name" name="name" required>
-                    </div>
-                    <div class="mb-3">
-                        <label for="category" class="form-label">Categoría</label>
-                        <input type="text" class="form-control" id="category" name="category">
-                    </div>
+                    
                     <div class="row">
                         <div class="col-md-6 mb-3">
-                            <label for="price" class="form-label">Precio Venta</label>
-                            <input type="number" class="form-control" id="price" name="price" step="0.01" required>
+                            <label for="category" class="form-label">Categoría</label>
+                            <select class="form-select" id="category" name="category">
+                                <option value="">Seleccionar...</option>
+                                <option value="Sudaderas">Sudaderas</option>
+                                <option value="Poleras">Poleras</option>
+                                <option value="Pantalones">Pantalones</option>
+                                <option value="Jockeys">Jockeys/Gorras</option>
+                                <option value="Zapatillas">Zapatillas</option>
+                                <option value="Accesorios">Accesorios</option>
+                            </select>
                         </div>
                         <div class="col-md-6 mb-3">
-                            <label for="cost" class="form-label">Costo</label>
-                            <input type="number" class="form-control" id="cost" name="cost" step="0.01" required>
+                            <label for="brand" class="form-label">Marca</label>
+                            <input type="text" class="form-control" id="brand" name="brand" placeholder="Ej: Nike, Adidas, Vans">
                         </div>
                     </div>
+                    
+                    <hr class="my-3">
+                    
+                    <!-- Características -->
+                    <h6 class="text-muted mb-3"><i class="bi bi-tags me-1"></i>Características</h6>
+                    <div class="row">
+                        <div class="col-md-3 mb-3">
+                            <label for="size" class="form-label">Talla</label>
+                            <select class="form-select" id="size" name="size">
+                                <option value="">Seleccionar...</option>
+                                <option value="XS">XS</option>
+                                <option value="S">S</option>
+                                <option value="M">M</option>
+                                <option value="L">L</option>
+                                <option value="XL">XL</option>
+                                <option value="XXL">XXL</option>
+                                <option value="UNICA">Talla Única</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label for="color" class="form-label">Color</label>
+                            <input type="text" class="form-control" id="color" name="color" placeholder="Ej: Negro, Blanco">
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label for="material" class="form-label">Material</label>
+                            <input type="text" class="form-control" id="material" name="material" placeholder="Ej: Algodón">
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label for="gender" class="form-label">Género</label>
+                            <select class="form-select" id="gender" name="gender">
+                                <option value="">Seleccionar...</option>
+                                <option value="hombre">Hombre</option>
+                                <option value="mujer">Mujer</option>
+                                <option value="unisex">Unisex</option>
+                                <option value="nino">Niño</option>
+                                <option value="nina">Niña</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <hr class="my-3">
+                    
+                    <!-- Precios y Stock -->
+                    <h6 class="text-muted mb-3"><i class="bi bi-currency-dollar me-1"></i>Precios y Stock</h6>
+                    <div class="row">
+                        <div class="col-md-3 mb-3">
+                            <label for="price" class="form-label">Precio Venta <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text">$</span>
+                                <input type="number" class="form-control" id="price" name="price" step="1" min="0" required>
+                            </div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label for="cost" class="form-label">Costo <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text">$</span>
+                                <input type="number" class="form-control" id="cost" name="cost" step="1" min="0" required>
+                            </div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label for="stock" class="form-label">Stock</label>
+                            <input type="number" class="form-control" id="stock" name="stock" min="0" value="0">
+                        </div>
+                        <div class="col-md-3 mb-3 d-flex align-items-end">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="is_active" name="is_active" checked>
+                                <label class="form-check-label" for="is_active">Producto Activo</label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <hr class="my-3">
+                    
+                    <!-- Descripción e Imagen -->
+                    <h6 class="text-muted mb-3"><i class="bi bi-card-text me-1"></i>Descripción e Imagen</h6>
                     <div class="mb-3">
                         <label for="description" class="form-label">Descripción</label>
-                        <textarea class="form-control" id="description" name="description" rows="2"></textarea>
+                        <textarea class="form-control" id="description" name="description" rows="2" placeholder="Descripción del producto..."></textarea>
                     </div>
+                    <div class="mb-3">
+                        <label for="image_url" class="form-label">URL de Imagen</label>
+                        <input type="url" class="form-control" id="image_url" name="image_url" placeholder="https://ejemplo.com/imagen.jpg">
+                        <small class="text-muted">Pega aquí la URL de una imagen del producto</small>
+                    </div>
+                    
                     <div id="modalError" class="alert alert-danger d-none"></div>
                 </form>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="btn btn-primary" onclick="saveProduct()">Guardar</button>
+                <button type="button" class="btn btn-primary" onclick="saveProduct()">
+                    <i class="bi bi-save me-1"></i>Guardar Producto
+                </button>
             </div>
         </div>
     </div>
@@ -127,7 +224,7 @@
         } catch (error) {
             console.error('Error:', error);
             document.querySelector('#productsTable tbody').innerHTML = 
-                `<tr><td colspan="6" class="text-center text-danger">Error: ${error.message}</td></tr>`;
+                `<tr><td colspan="10" class="text-center text-danger">Error: ${error.message}</td></tr>`;
         }
     }
 
@@ -136,21 +233,36 @@
         tbody.innerHTML = '';
 
         if (products.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" class="text-center">No hay productos registrados.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="10" class="text-center">No hay productos registrados. ¡Crea el primero!</td></tr>';
             return;
         }
 
         products.forEach(p => {
             const tr = document.createElement('tr');
+            const statusBadge = p.is_active 
+                ? '<span class="badge bg-success">Activo</span>' 
+                : '<span class="badge bg-secondary">Inactivo</span>';
+            const stockBadge = p.stock > 0 
+                ? `<span class="badge bg-primary">${p.stock}</span>`
+                : '<span class="badge bg-danger">Sin stock</span>';
+            
             tr.innerHTML = `
-                <td>${p.sku}</td>
-                <td>${p.name}</td>
+                <td><code>${p.sku}</code></td>
+                <td><strong>${p.name}</strong></td>
+                <td>${p.brand || '-'}</td>
                 <td>${p.category || '-'}</td>
-                <td>$${p.price}</td>
-                <td>$${p.cost}</td>
+                <td>${p.size || '-'}</td>
+                <td>${p.color || '-'}</td>
+                <td><strong>$${parseInt(p.price).toLocaleString('es-CL')}</strong></td>
+                <td>${stockBadge}</td>
+                <td>${statusBadge}</td>
                 <td>
-                    <button class="btn btn-sm btn-outline-primary me-1" onclick="openEditModal(${p.id})">Editar</button>
-                    <button class="btn btn-sm btn-outline-danger" onclick="deleteProduct(${p.id})">Eliminar</button>
+                    <button class="btn btn-sm btn-outline-primary me-1" onclick="openEditModal(${p.id})" title="Editar">
+                        <i class="bi bi-pencil"></i>
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="deleteProduct(${p.id})" title="Eliminar">
+                        <i class="bi bi-trash"></i>
+                    </button>
                 </td>
             `;
             tbody.appendChild(tr);
@@ -160,7 +272,9 @@
     function openCreateModal() {
         document.getElementById('productForm').reset();
         document.getElementById('productId').value = '';
-        document.getElementById('productModalTitle').textContent = 'Nuevo Producto';
+        document.getElementById('productModalTitle').innerHTML = '<i class="bi bi-box-seam me-2"></i>Nuevo Producto';
+        document.getElementById('is_active').checked = true;
+        document.getElementById('stock').value = 0;
         document.getElementById('modalError').classList.add('d-none');
         new bootstrap.Modal(document.getElementById('productModal')).show();
     }
@@ -172,12 +286,20 @@
         document.getElementById('productId').value = product.id;
         document.getElementById('sku').value = product.sku;
         document.getElementById('name').value = product.name;
-        document.getElementById('category').value = product.category;
+        document.getElementById('category').value = product.category || '';
+        document.getElementById('brand').value = product.brand || '';
+        document.getElementById('size').value = product.size || '';
+        document.getElementById('color').value = product.color || '';
+        document.getElementById('material').value = product.material || '';
+        document.getElementById('gender').value = product.gender || '';
         document.getElementById('price').value = product.price;
         document.getElementById('cost').value = product.cost;
-        document.getElementById('description').value = product.description;
+        document.getElementById('stock').value = product.stock || 0;
+        document.getElementById('is_active').checked = product.is_active;
+        document.getElementById('description').value = product.description || '';
+        document.getElementById('image_url').value = product.image_url || '';
         
-        document.getElementById('productModalTitle').textContent = 'Editar Producto';
+        document.getElementById('productModalTitle').innerHTML = '<i class="bi bi-pencil me-2"></i>Editar Producto';
         document.getElementById('modalError').classList.add('d-none');
         new bootstrap.Modal(document.getElementById('productModal')).show();
     }
@@ -187,13 +309,25 @@
         const form = document.getElementById('productForm');
         const errorDiv = document.getElementById('modalError');
         
-        const formData = new FormData(form);
-        const data = Object.fromEntries(formData.entries());
-        const id = data.id;
+        const id = document.getElementById('productId').value;
         
-        // Validar campos numéricos
-        data.price = parseFloat(data.price);
-        data.cost = parseFloat(data.cost);
+        // Construir objeto de datos
+        const data = {
+            sku: document.getElementById('sku').value,
+            name: document.getElementById('name').value,
+            category: document.getElementById('category').value,
+            brand: document.getElementById('brand').value,
+            size: document.getElementById('size').value,
+            color: document.getElementById('color').value,
+            material: document.getElementById('material').value,
+            gender: document.getElementById('gender').value,
+            price: parseFloat(document.getElementById('price').value) || 0,
+            cost: parseFloat(document.getElementById('cost').value) || 0,
+            stock: parseInt(document.getElementById('stock').value) || 0,
+            is_active: document.getElementById('is_active').checked,
+            description: document.getElementById('description').value,
+            image_url: document.getElementById('image_url').value
+        };
 
         const method = id ? 'PUT' : 'POST';
         const url = id ? `/api/products/${id}/` : '/api/products/';
@@ -212,7 +346,7 @@
                 const errorData = await response.json();
                 let errorMsg = 'Error al guardar: ';
                 for (const [key, value] of Object.entries(errorData)) {
-                    errorMsg += `\n${key}: ${value}`;
+                    errorMsg += `${key}: ${value}. `;
                 }
                 throw new Error(errorMsg);
             }
@@ -223,7 +357,7 @@
             modal.hide();
             
             loadProducts();
-            alert('Producto guardado exitosamente');
+            showToast(id ? 'Producto actualizado correctamente' : 'Producto creado correctamente');
 
         } catch (error) {
             console.error('Error:', error);
@@ -233,7 +367,7 @@
     }
 
     async function deleteProduct(id) {
-        if(!confirm('¿Está seguro de eliminar este producto?')) return;
+        if(!confirm('¿Está seguro de eliminar este producto? Esta acción no se puede deshacer.')) return;
 
         const token = localStorage.getItem('access_token');
         try {
@@ -249,12 +383,38 @@
             }
 
             loadProducts();
-            alert('Producto eliminado');
+            showToast('Producto eliminado correctamente');
 
         } catch (error) {
             console.error('Error:', error);
             alert(error.message);
         }
+    }
+
+    function showToast(message) {
+        // Crear toast container si no existe
+        let container = document.getElementById('toastContainer');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'toastContainer';
+            container.className = 'toast-container position-fixed bottom-0 end-0 p-3';
+            document.body.appendChild(container);
+        }
+
+        const toast = document.createElement('div');
+        toast.className = 'toast align-items-center text-white bg-success border-0';
+        toast.innerHTML = `
+            <div class="d-flex">
+                <div class="toast-body"><i class="bi bi-check-circle me-2"></i>${message}</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+            </div>
+        `;
+        container.appendChild(toast);
+        
+        const bsToast = new bootstrap.Toast(toast);
+        bsToast.show();
+        
+        toast.addEventListener('hidden.bs.toast', () => toast.remove());
     }
 </script>
 {% endblock %}
